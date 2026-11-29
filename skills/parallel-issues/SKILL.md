@@ -62,13 +62,6 @@ End every turn with one of these, stated in so many words:
 Never tell the user to go AFK while nothing is running. Planning, filing issues,
 merging and cleanup end with one of the other two.
 
-Notifications come from this session only, and only when the user is needed. Whenever
-a turn ends with "I need you for: …" while the user may be away, also send that list:
-`parallel_issues.py notify "<Short Title>"`, with the title in US title case and the
-list on standard input. Never let the watcher or the agents ping the user: the watcher
-runs with `--no-notify` (see While It Runs), and the agents' own notifications are off
-through `agent.ompConfig`.
-
 Ask the user to send decisions for an agent through this session, not by typing in
 the agent's Herdr pane: this session cannot see those messages, and an agent's pane is
 removed by `clean`.
@@ -110,10 +103,6 @@ otherwise.
     the author's blind spots. It should also set `completion.notify`, `ask.notify` and
     `error.notify` to `"off"` (quoted), or every agent notifies the user at the end of
     each turn.
-  - `agent.notifyCommand`: a command that sends the user a notification, with a title
-    as its argument and the message on standard input, for example a script that
-    sends a phone notification. `parallel_issues.py notify` runs it, and so does
-    `status --wait` when no session supervises the run.
   - `agent.sshProgram`: the program agents sign with, in place of `ssh-keygen`. It
     takes `ssh-keygen`'s arguments, so it can be a wrapper that runs an extra check
     before signing. The agents and `env` get it as `gpg.ssh.program`.
@@ -240,8 +229,8 @@ stays loaded for 24 hours, across waves and `clean`, and every launch reuses it.
 ## While It Runs
 
 - Right after the launch, and after every relaunch or message to an agent, start
-  `parallel_issues.py status --wait --no-notify --timeout 2` as a background job: the
-  limit is in hours, so the watcher never runs unseen for longer. On exit code 2 (the
+  `parallel_issues.py status --wait --timeout 2` as a background job: the limit is in
+  hours, so the watcher never runs unseen for longer. On exit code 2 (the
   timeout) run `status` once, report, and start the watcher again while any group is
   still working. Every poll prints one line on stderr, the time and every group's
   state, so a watcher that stays silent is stuck: check `status` and restart it.
@@ -258,9 +247,9 @@ stays loaded for 24 hours, across waves and `clean`, and every launch reuses it.
   finishes, and a concern starts one more turn. Until then a report lists it as
   `settling`; start the watcher again to get its state. A group that stays blocked is
   reported once; one that resumes counts as working again and is reported when it
-  next stops. On exit it prints every group's state, and runs `agent.notifyCommand`
-  unless `--no-notify` is given. Exit code 3 means nothing is running and nothing new
-  happened. A failed poll (a GitHub outage or rate limit, a Herdr error, or a call
+  next stops. On exit it prints every group's state. Exit code 3 means nothing is
+  running and nothing new happened. A failed poll (a GitHub outage or rate limit, a
+  Herdr error, or a call
   hanging for two minutes) is retried with a growing pause; exit code 1 means polls
   kept failing for 30 minutes, so check `gh` and Herdr before starting it again.
 - When the watcher exits with a report, check the reported pull requests (checks,

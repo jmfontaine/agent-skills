@@ -19,9 +19,9 @@ Two exceptions:
   branch.
 - **Straight-to-main repositories:** when the repository's agent instruction files
   (AGENTS.md, CLAUDE.md) allow or require committing straight to the default branch,
-  commit there, with no branches or pull requests. Once the user has approved a change
-  and it is finished and checked, commit it (signed) without asking. Push only when the
-  user asks, and close issues with `Closes #N` in the commit message.
+  commit there, with no branches or pull requests. Commit and push when the user's agent
+  instruction files say to; without such a rule, commit and push only when the user
+  asks. Close issues with `Closes #N` in the commit message.
 
 ## Message Style
 
@@ -190,10 +190,11 @@ pushed layer above it: replaying the layers above would need a force push.
 
 ### Pushing and Merging
 
-Push, open pull requests, or merge only when the user asks. The `github-workflow`
-skill's pull requests reference, if installed, owns how stacks are pushed, opened and
-merged. Without it: open a stack with `gh stack submit --auto` from the top branch, and
-merge squash-only, with `gh stack merge --yes --squash` and no number for a whole stack.
+Push and open pull requests when the user asks or their agent instruction files say to;
+merge only when the user asks. The `github-workflow` skill's pull requests reference, if
+installed, owns how stacks are pushed, opened and merged. Without it: open a stack with
+`gh stack submit --auto` from the top branch, and merge squash-only, with
+`gh stack merge --yes --squash` and no number for a whole stack.
 
 ## Identity and Pushing
 

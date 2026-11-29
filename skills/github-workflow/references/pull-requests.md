@@ -175,6 +175,12 @@ Clean up after every merge (below).
 
 ## Clean Up After a Merge
 
+When the user is the one to merge, do not ask them to report it. If you can run a
+background job (omp's `bash` with `async`, for example), start one that runs
+`gh pr view <n> --json state` every minute until it prints `MERGED` or `CLOSED`, end the
+turn, and run the cleanup and any next steps when it returns. Otherwise, ask the user to
+say when the pull request is merged.
+
 Cleanup is part of the merge. Run it without asking after each merge, whether you
 merged or the user says they did. For a stack, apply it to every merged layer.
 

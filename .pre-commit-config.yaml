@@ -16,13 +16,13 @@ repos:
       - id: actionlint
 
   - repo: https://github.com/rvben/rumdl-pre-commit
-    rev: 539ea2e1c5a0eb8adeb5fe0b1e2eb66fa5827042  # frozen: v0.3.5
+    rev: bee5361e50c9567f79945d8f6f5743b4c77a8bd9  # frozen: v0.3.7
     hooks:
       - id: rumdl-fmt
       - id: rumdl-check
 
   - repo: https://github.com/streetsidesoftware/cspell-cli
-    rev: d3550f5482c2ed73e13f59eb33d95db4678a9343  # frozen: v10.4.1
+    rev: 30de585c7ffa37640fa93b739f9cb442bbaad235  # frozen: v10.5.0
     hooks:
       - id: cspell
 

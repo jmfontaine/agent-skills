@@ -22,7 +22,10 @@ do not depend on it continue, stacked on the last completed layer. Explain why u
 
 Never drive other applications (`osascript`, Finder, System Settings, or any other
 program outside this worktree's tooling). If the user writes to you directly, answer
-in one line that decisions go through the supervising session, and carry on.
+in one line that decisions go through the supervising session, and carry on. The
+supervising session writes to you through Orca mail: when a note in your input tells
+you to run an `orca orchestration check` command, run it and act on the message it
+prints. Run no other `orca` command.
 
 Keep every scratch file, such as pull request bodies or notes for a reviewer, in the
 directory `git rev-parse --git-dir` prints. It belongs to this worktree and is removed
@@ -107,12 +110,15 @@ pushed (amend, rebase, squash or reset it), and never force-push, unless the
 supervising session tells you the user approved the rejected-layer procedure for named
 branches. Fix review findings and failing checks with new commits on top.
 
-Before the closing line, check each acceptance criterion of each issue against the
-code or the test results. A criterion that is not met goes under "This needs you" in
-your final message and under "Decisions" in the pull request.
+Before you write your final message, check each acceptance criterion of each issue
+against the code or the test results. A criterion that is not met goes under "This
+needs you" in your final message and under "Decisions" in the pull request.
 
-End with each issue's pull request URL, or the reason it has none, then either
-"Nothing here needs you" or "This needs you: …" listing each item. Say "Nothing here
-needs you" only when no acceptance criterion is unmet, no blocking finding is open,
-you made no choice the user might reverse, and nothing you pushed waits on the user.
-Everything else, such as a push GitHub rejected, goes under "This needs you".
+Begin the final message of every turn with a line of its own: either "Nothing here
+needs you" or "This needs you: …" naming each item in a few words. The supervising
+session reads only the start of your messages, so a closing line anywhere else is
+missed. After that line, give each issue's pull request URL, or the reason it has
+none, and the details of each item. Say "Nothing here needs you" only when no
+acceptance criterion is unmet, no blocking finding is open, you made no choice the
+user might reverse, and nothing you pushed waits on the user. Everything else, such
+as a push GitHub rejected, goes under "This needs you".

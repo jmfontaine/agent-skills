@@ -1,7 +1,7 @@
 ---
 name: parallel-issues
-description: Work several GitHub issues in parallel with unattended coding agents, one Herdr workspace and git worktree per group of issues, each group delivered as a stack of signed, reviewed pull requests. Use when the user wants to fix a batch, list, or milestone of issues at once, run agents overnight or while away, fan issues out to parallel agents, or check on, review, merge, or clean up such a run. Use it even for short requests such as "work on #12, #13 and #14 in parallel" or "launch the milestone before I go to bed".
-compatibility: Written for omp. Agents start as omp by default, and the agent reviews run with omp's reviewer agent. Requires Herdr (run from a Herdr pane), gh with the github/gh-stack extension and the workflow scope, the 1Password CLI (op), git with SSH commit signing, Python 3.10+, and the github-workflow, git-branch and git-commit skills, which the agents follow.
+description: Work several GitHub issues in parallel with unattended coding agents, one Orca worktree per group of issues, each group delivered as a stack of signed, reviewed pull requests. Use when the user wants to fix a batch, list, or milestone of issues at once, run agents overnight or while away, fan issues out to parallel agents, or check on, review, merge, or clean up such a run. Use it even for short requests such as "work on #12, #13 and #14 in parallel" or "launch the milestone before I go to bed".
+compatibility: Written for omp. Agents start as omp by default, and the agent reviews run with omp's reviewer agent. Requires Orca (running, with the repository as one of its projects and zsh or bash in its terminals), gh with the github/gh-stack extension and the workflow scope, the 1Password CLI (op), git with SSH commit signing, Python 3.10+, and the github-workflow, git-branch and git-commit skills, which the agents follow.
 ---
 
 # Parallel Issues
@@ -63,8 +63,8 @@ Never tell the user to go AFK while nothing is running. Planning, filing issues,
 merging and cleanup end with one of the other two.
 
 Ask the user to send decisions for an agent through this session, not by typing in
-the agent's Herdr pane: this session cannot see those messages, and an agent's pane is
-removed by `clean`.
+the agent's Orca terminal: this session cannot see those messages, and an agent's
+terminal is removed by `clean`.
 
 ## Before the First Run
 
@@ -76,8 +76,12 @@ otherwise.
   the agents only open pull requests, and commits on the default branch land as they
   are. Tell the user why and work those issues in an interactive session. The launcher
   does not check this one.
-- This session runs in a Herdr pane (`HERDR_ENV=1`). For agent status to be accurate,
-  Herdr's integration for the agent must be installed (`herdr integration status`).
+- Orca is running and the repository's main checkout is one of its projects:
+  `orca repo show --repo path:<main checkout>` finds it, and
+  `orca repo add --path <main checkout>` adds it. Orca's terminals run zsh or bash:
+  the launcher types a POSIX shell line into each group's terminal, and Orca's shell
+  integration there is what reports the agent's state. `orca agent installed` lists
+  the agent.
 - `gh extension list` shows `github/gh-stack`.
 - `gh auth status` lists the `workflow` scope: agents push changes under
   `.github/workflows/` like any other, and GitHub rejects such a push without it
@@ -165,10 +169,12 @@ python3 <skill-dir>/scripts/parallel_issues.py launch 14,27 13
 ```
 
 The dry run checks every issue and prints each group's branches and prompt without
-creating anything. The launch creates, per group, a branch from the default branch in
-a Herdr-managed worktree and workspace, starts the agent there (`omp --advisor`, plus
+creating anything; it does not need Orca. The launch creates, per group, a branch
+from the default branch in an Orca worktree nested under the main checkout's
+workspace, and starts the agent there in a new Orca terminal (`omp --advisor`, plus
 `--config` when `agent.ompConfig` is set; change it with
-`--kind <herdr-kind> -- <agent args>`), and submits the prompt. It also routes the
+`--agent <command> -- <agent args>`), with the prompt as its first message. It also
+routes the
 agents' pushes over HTTPS through `gh`, and keeps the Mac awake for 24 hours. It
 reuses the agent signing key already loaded in its private ssh-agent, and reads the
 key from 1Password only when none is loaded or it has under 8 hours left.
@@ -234,36 +240,56 @@ stays loaded for 24 hours, across waves and `clean`, and every launch reuses it.
   timeout) run `status` once, report, and start the watcher again while any group is
   still working. Every poll prints one line on stderr, the time and every group's
   state, so a watcher that stays silent is stuck: check `status` and restart it.
-  After a message, first wait until that agent works again
-  (`herdr agent wait <agent> --until working --timeout 15000`). The watcher polls
-  every 30 seconds and exits as soon as a group changes to a state not reported yet:
-  `needs-you` (Herdr reports the agent blocked, or it finished and its last closing
-  line starts with "This needs you"), `done` (agent finished, every branch recorded at
-  the current pull request head), `stopped` (finished without recording everything),
-  or `gone`. A closing line counts only at the start of a line, so a message to an
-  agent may quote the two closing sentences mid-line but must never start a line with
-  one. A group is reported `done` only once it has stayed done for two minutes: the
-  agent's final reviewer posts its concern up to about 100 seconds after the agent
-  finishes, and a concern starts one more turn. Until then a report lists it as
-  `settling`; start the watcher again to get its state. A group that stays blocked is
-  reported once; one that resumes counts as working again and is reported when it
-  next stops. On exit it prints every group's state. Exit code 3 means nothing is
-  running and nothing new happened. A failed poll (a GitHub outage or rate limit, a
-  Herdr error, or a call
-  hanging for two minutes) is retried with a growing pause; exit code 1 means polls
-  kept failing for 30 minutes, so check `gh` and Herdr before starting it again.
+  After a message, first check that the agent took it:
+  `orca agent list --worktree path:<worktree> --state working --json` lists it within
+  about 15 seconds. The watcher polls every 30 seconds and exits as soon as a group
+  changes to a state not reported yet: `needs-you` (Orca reports the agent `blocked`
+  or `waiting`, or it finished and its last closing line starts with "This needs
+  you"), `done` (agent finished, every branch recorded at the current pull request
+  head), `stopped` (finished without recording everything), or `gone` (Orca lists no
+  agent in the group's worktree). A closing line is a line of the agent's own
+  messages that starts with one of the two closing sentences. The agent puts it first
+  in its final message, because Orca returns only the start of a long message. A
+  group is reported `done` only once it has stayed done for two minutes: the agent's
+  final reviewer posts its concern up to about 100 seconds after the agent finishes,
+  and a concern starts one more turn. Until then a report lists it as `settling`;
+  start the watcher again to get its state. A group that stays blocked is reported
+  once; one that resumes counts as working again and is reported when it next stops.
+  On exit it prints every group's state. Exit code 3 means nothing is running and
+  nothing new happened. A failed poll (a GitHub outage or rate limit, an Orca error,
+  or a call hanging for two minutes) is retried with a growing pause; exit code 1
+  means polls kept failing for 30 minutes, so check `gh` and Orca (`orca status`)
+  before starting it again.
+
+- Message an agent with Orca mail, as the `orca-cli` skill describes, never by typing
+  into its terminal:
+
+  ```shell
+  orca orchestration send --to <handle> --type dispatch --subject "<topic>" \
+    --body-file <file> --json
+  ```
+
+  The handle is the `handle` of the row that has an `agentIdentity` in
+  `orca terminal list --worktree path:<worktree> --json`; `status` prints each group's
+  worktree. Orca types a note into the agent's terminal, and the agent reads the mail
+  with the command that note names.
+
 - When the watcher exits with a report, check the reported pull requests (checks,
   review state), report to the user without waiting to be asked, and start the watcher
   again while any group is still working.
-- Detect that agents finished only with this watcher, never with `herdr agent wait`
-  or a status loop of your own. Herdr reports a finished agent as `idle`, not `done`,
-  and `herdr agent wait` matches the state it observes, so it can return at once on
-  an agent that has not started yet or never return for one already finished. The
-  watcher checks before it sleeps and uses the launcher's states. Use
-  `herdr agent wait --until working` only for the step above: confirming that a
+
+- Detect that agents finished only with this watcher, never with
+  `orca terminal wait`, `orca agent list` or a status loop of your own. Orca reports
+  that an agent's turn ended, not that its group is recorded and has settled, so
+  such a check can report a group that is about to start one more turn. The watcher
+  checks before it sleeps and uses the launcher's states. Use
+  `orca agent list --state working` only for the step above: confirming that a
   messaged agent resumed.
-- `parallel_issues.py status` prints the same states once. `herdr agent read <agent>
-  --source recent-unwrapped --lines 120` shows an agent's recent output.
+
+- `parallel_issues.py status` prints the same states once, with each group's
+  worktree. `orca agent list --worktree path:<worktree> --json` gives an agent's Orca
+  session ID, and `orca agent read orca_session_id:<id>` shows what it said.
+
 - Each agent ends by running `parallel_issues.py record`. It fails unless GitHub shows
   every commit of each pull request as verified, since the default branch's ruleset
   does not cover pull request branches. Otherwise it stores the commit each pull
@@ -319,19 +345,18 @@ stays loaded for 24 hours, across waves and `clean`, and every launch reuses it.
    (`git range-diff`). A rejected layer that can be fixed is not this case: fix it with
    new commits on top.
 
-3. **Clean.** Run it from the main checkout's Herdr workspace, never from an agent's
-   workspace, once no agent is working: `clean --dry-run`, then `clean`. Never remove a
-   worktree, branch, or workspace by hand: that leaves the Herdr workspace and its idle
-   agent behind, and neither caffeinate nor the signing agent is stopped. First,
-   `clean` fetches with `--prune` and prunes worktrees whose directory is gone. Then,
-   for every group whose pull requests are all merged, it:
-   1. removes the worktree through Herdr and closes its workspace, which stops the
-      agent, even when the worktree is already gone;
+3. **Clean.** Run it from the main checkout, never from a group's worktree, once no
+   agent is working: `clean --dry-run`, then `clean`. Never remove a worktree,
+   branch, or workspace by hand: that leaves the Orca workspace and its idle agent
+   behind, and neither caffeinate nor the signing agent is stopped. First, `clean`
+   fetches with `--prune` and prunes worktrees whose directory is gone. Then, for
+   every group whose pull requests are all merged, it:
+   1. removes the worktree through Orca, which stops its terminals and its agent;
    2. deletes the local branches and their `origin` branches, if GitHub has not
       already deleted them;
    3. drops the group from the launcher's state.
 
-   It then removes Herdr's empty worktree directory for the repository. Once no group
+   Once no group
    of the repository is left, it stops the caffeinate processes its launches started.
    It stops the ssh-agent holding the signing key only once the key has expired and
    no other repository's run still records that agent: a loaded key stays for the
@@ -343,13 +368,11 @@ stays loaded for 24 hours, across waves and `clean`, and every launch reuses it.
    - a branch, local or on `origin`, is at a commit its merged pull request did not
      merge, such as a follow-up pushed after the merge;
    - the worktree has uncommitted changes or another branch checked out;
-   - its agent is still working;
-   - another Herdr workspace uses it, or `clean` runs inside its workspace;
-   - it was launched in another Herdr session.
+   - its agent is still working, blocked or waiting;
+   - `clean` runs inside its workspace.
 
    A `leftover` is something a launch created that no recorded group accounts for,
    usually the trace of a cleanup done by hand:
-   - a workspace labelled like a launch;
    - an issue worktree;
    - an issue branch, local or on `origin`, whose pull request merged, either still
      at the merged commit or carrying commits the merge did not include;

@@ -125,7 +125,7 @@ Install only what the skills you use need.
 | [gh](https://cli.github.com) | `github-workflow`, `git-commit`, `parallel-issues` | Issues, pull requests, labels, repository settings |
 | `gh` token with the `workflow` scope | `parallel-issues` | Unattended agents push changes under `.github/workflows/` |
 | [`github/gh-stack`](https://github.com/github/gh-stack) extension | `git-commit`, `parallel-issues` | Stacked pull requests, one per layer |
-| [Herdr](https://herdr.dev) | `parallel-issues` | One workspace per group of agents; run from a Herdr pane |
+| [Orca](https://orca.dev) | `parallel-issues` | One worktree and terminal per group of agents; Orca must be running |
 | [1Password CLI](https://developer.1password.com/docs/cli) (`op`) | `parallel-issues` | Reads the agent's signing key for unattended commits |
 | Python 3.10+ | `parallel-issues`, `retro` | Runs the skills' scripts: the launcher, the session digests |
 | [omp](https://omp.sh) | `parallel-issues`, `python-codebase-review`, `retro` | Agents and reviews run as omp sessions and `task` subagents; `retro` reads omp's session transcripts |

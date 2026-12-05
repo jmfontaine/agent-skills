@@ -74,7 +74,7 @@ Builds on the workflow skills and needs the most preparation. Read its
 before installing it.
 
 - [`parallel-issues`](skills/parallel-issues/SKILL.md): Run unattended agents on several
-  GitHub issues at once, one Herdr worktree per group, each group delivered as a stack
+  GitHub issues at once, one Orca worktree per group, each group delivered as a stack
   of signed, reviewed pull requests.
 
 ## Installation

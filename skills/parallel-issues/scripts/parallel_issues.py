@@ -2,7 +2,7 @@
 """Run one coding agent per group of GitHub issues, each group as a stack of PRs.
 
     parallel_issues.py launch --dry-run 14,27 13
-    parallel_issues.py launch 14,27 13 [--kind omp] [-- AGENT_ARGS...]
+    parallel_issues.py launch 14,27 13 [--agent omp] [-- AGENT_ARGS...]
     parallel_issues.py record          # run by the agent, inside its worktree
     parallel_issues.py status [--wait [--interval SECONDS] [--timeout HOURS] | --ack]
     parallel_issues.py clean [--dry-run]
@@ -11,14 +11,16 @@
     parallel_issues.py exec -- COMMAND [ARGS...]   # run COMMAND with that environment
 
 Each ``launch`` argument is a group: comma-separated issue numbers, bottom of the
-stack first. Run ``launch``, ``status`` and ``clean`` from a Herdr pane inside a
-clone of the GitHub repository.
+stack first. Run ``launch``, ``status`` and ``clean`` inside a clone of the GitHub
+repository that is an Orca project, with Orca running. A dry run does not need Orca.
 
 ``launch`` refuses issues that are not open, not written by the authenticated
-GitHub user, or edited by anyone else. For each group it creates a Herdr-managed
-worktree on the first issue's branch, starts the agent there with
-``assets/prompt.md``, and records the group in
-``<git common dir>/parallel-issues.json``.
+GitHub user, or edited by anyone else. For each group it creates an Orca worktree on
+the first issue's branch, as a child of the main checkout's workspace, records the
+group in ``<git common dir>/parallel-issues.json``, and starts the agent in a new
+Orca terminal of that worktree. The terminal's shell exports what ``env`` prints and
+runs the agent with the prompt (``assets/prompt.md``), kept in ``PROMPT_FILE`` in
+the worktree's git directory, as its first message.
 The issue text and the user's own comments go into the prompt; nothing else from
 the issue does.
 
@@ -66,46 +68,46 @@ warning on stderr per failure, each pause twice the last from ``WAIT_INTERVAL`` 
 ``FAILED_POLL_LIMIT`` seconds. Any other failure, such as an auth error, ends it at
 once. It holds no lock while it waits.
 
-``clean`` removes a merged group's worktree, closes its Herdr workspace (stopping
-its agent) even when the worktree is already gone, deletes its local and ``origin``
-branches, and drops it from the state. A branch is deleted only at the commit
-``record`` stored or the head its pull request was merged with; any other commit,
-an unmerged pull request, uncommitted changes, a working agent, or a workspace in
-use keeps the group. Once no group of the repository is left, it stops the
-recorded caffeinate processes, and the signing ssh-agent once its key has expired
-and no other repository's run records it: until then, later launches reuse the
-key. It then reports, as leftovers, launch workspaces, issue worktrees and merged
-issue branches that no group accounts for, and exits nonzero while anything is kept
-or left over.
+``clean`` removes a merged group's worktree through Orca, which stops its terminals
+and its agent, deletes its local and ``origin`` branches, and drops it from the
+state. A branch is deleted only at the commit ``record`` stored or the head its pull
+request was merged with; any other commit, an unmerged pull request, uncommitted
+changes, or a working, blocked or waiting agent keeps the group. Once no group of the
+repository is left, it stops the recorded caffeinate processes, and the signing
+ssh-agent once its key has expired and no other repository's run records it: until
+then, later launches reuse the key. It then reports, as leftovers, issue worktrees
+and merged issue branches that no group accounts for, and exits nonzero while
+anything is kept or left over.
 
-``status`` classifies each group launched in this Herdr session as ``working``,
-``needs-you`` (Herdr reports the agent blocked, or reports it finished and its last
-closing line says "This needs you", even when everything is recorded), ``done``
-(Herdr reports it idle or done, every branch recorded, and its PR merged or still at
-the recorded commit), ``stopped`` (any other agent state, or work unrecorded) or
-``gone`` (no Herdr agent of that name). A closing line is a line of the agent's recent
-output that starts with "Nothing here needs you" or "This needs you" (indentation,
-bullets and markdown emphasis ignored); the last one decides. Prompts quote both
-sentences mid-line, and an earlier turn's closing line is outdated once a later one
-exists, so neither counts. ``status --wait`` polls until a group that is not working
-has a state its last report did not cover, prints the report, marks it acknowledged
-and exits 0. A group seen working loses its acknowledgement, so its next idle state is
-always reported. A group is reported ``done`` only after it has stayed done for
-``DONE_SETTLE`` seconds: omp's final reviewer posts its concern 20 to 100 s after an
-agent finishes and that starts one more turn, which must not find the group merged
-and cleaned. Until then a report lists it as ``settling``, and the next one reports
-it. A group that resumes working meanwhile is not reported at all; the other
-states are reported at once. ``--wait`` prints one line on stderr per healthy poll
-(the time and every group's state), so that a watcher with nothing to report is
-visibly alive. It exits 2 after ``--timeout`` hours (``WAIT_TIMEOUT_HOURS`` by
-default; a supervising session sets its own), and 3 when two polls, the
-second ``IDLE_RECHECK`` seconds after the first, find nothing working, nothing
-settling and nothing new (the pause covers a watcher started just after messaging an
-agent). A poll that fails (``gh`` or Herdr erroring, or hanging for
-``COMMAND_TIMEOUT`` seconds) is reported on stderr and retried, each pause twice the
-last up to ``FAILED_POLL_MAX_PAUSE`` (never shorter than the interval) and each failure
-restarting the settle period; once polls have failed in a row for ``FAILED_POLL_LIMIT``
-seconds it exits 1 with the last error.
+``status`` classifies each recorded group as ``working``, ``needs-you`` (Orca reports
+the agent ``blocked`` or ``waiting``, or reports it ``done`` and its last closing
+line says "This needs you", even when everything is recorded), ``done`` (Orca reports
+it ``done``, every branch recorded, and its PR merged or still at the recorded
+commit), ``stopped`` (any other agent state, or work unrecorded) or ``gone`` (Orca
+lists no agent in the group's worktree). A closing line is a line of the agent's
+messages among its last ``READ_ENTRIES`` transcript entries that starts with
+"Nothing here needs you" or "This needs you" (indentation, bullets and markdown
+emphasis ignored); the agent writes it first in its final message, and the last one
+decides. Prompts quote both sentences mid-line, and an earlier turn's closing line is
+outdated once a later one exists, so neither counts. ``status --wait`` polls until a
+group that is not working has a state its last report did not cover, prints the
+report, marks it acknowledged and exits 0. A group seen working loses its
+acknowledgement, so its next idle state is always reported. A group is reported
+``done`` only after it has stayed done for ``DONE_SETTLE`` seconds: omp's final
+reviewer posts its concern 20 to 100 s after an agent finishes and that starts one
+more turn, which must not find the group merged and cleaned. Until then a report
+lists it as ``settling``, and the next one reports it. A group that resumes working
+meanwhile is not reported at all; the other states are reported at once. ``--wait``
+prints one line on stderr per healthy poll (the time and every group's state), so
+that a watcher with nothing to report is visibly alive. It exits 2 after
+``--timeout`` hours (``WAIT_TIMEOUT_HOURS`` by default; a supervising session sets
+its own), and 3 when two polls, the second ``IDLE_RECHECK`` seconds after the first,
+find nothing working, nothing settling and nothing new (the pause covers a watcher
+started just after messaging an agent). A poll that fails (``gh`` or Orca erroring,
+or hanging for ``COMMAND_TIMEOUT`` seconds) is reported on stderr and retried, each
+pause twice the last up to ``FAILED_POLL_MAX_PAUSE`` (never shorter than the
+interval) and each failure restarting the settle period; once polls have failed in a
+row for ``FAILED_POLL_LIMIT`` seconds it exits 1 with the last error.
 ``status --ack`` acknowledges the current state without waiting.
 
 ``launch`` of an ``omp`` agent adds ``--config <file>`` for git config
@@ -147,8 +149,10 @@ STATE_FILE = "parallel-issues.json"
 RUNS_FILE = "parallel-issues-runs.json"
 # Branch names the launcher creates (see branch_prefix and slugify).
 ISSUE_BRANCH = re.compile(r"[a-z]+/issue-\d+-[a-z0-9-]*")
-REQUIRED_TOOLS = ("git", "gh", "herdr")
-# Herdr agent kinds take the agent's own CLI flags after `--`.
+# Orca exports ORCA_CLI_COMMAND in sessions where `orca` is not the executable to use.
+ORCA = os.environ.get("ORCA_CLI_COMMAND") or "orca"
+REQUIRED_TOOLS = ("git", "gh")
+# Default flags per agent command; `launch -- ARGS` replaces them.
 DEFAULT_AGENT_ARGS = {"omp": ["--advisor"]}
 # Branches follow the git-branch skill: <type>/issue-<N>-<slug>, where <type> is the
 # Conventional Commits type of the change. An issue's labels are the only type signal
@@ -181,12 +185,13 @@ STOPWORDS = frozenset(
     {"a", "an", "and", "at", "by", "for", "from", "in", "is", "it", "of", "on"}
     | {"or", "so", "the", "to", "when", "with"}
 )
-AGENT_NAME_MAX = 32  # Herdr: [a-z][a-z0-9_-]{0,31}
-AGENT_START_TIMEOUT_MS = "60000"
-# A new pane's shell may still be starting (direnv, a slow rc file) when the agent is
-# started; Herdr then answers `agent_pane_busy`. Retry for this long.
-PANE_READY_SECONDS = 30.0
-PANE_READY_PAUSE = 1.0
+AGENT_NAME_MAX = 32  # keeps state keys and terminal titles short
+# A new terminal runs the shell's startup files, then the agent; the agent shows as
+# working once its first turn starts.
+AGENT_START_SECONDS = 90.0
+AGENT_START_PAUSE = 2.0
+PROMPT_FILE = "parallel-issues-prompt.md"
+ORCA_LIST_LIMIT = "10000"
 MAX_ITEMS = 100  # issue comments and edits fetched in one query
 SIGNING_KEY_SETTING = "agent.signingKey"
 SIGNING_ACCOUNT_SETTING = "agent.signingAccount"
@@ -204,15 +209,16 @@ GITHUB_OVER_HTTPS = (
     ("credential.https://github.com.helper", "!gh auth git-credential"),
 )
 # Seconds between polls of `status --wait`. A poll is one `gh pr list` per recorded
-# branch, one Herdr agent list, and one output read per agent that is not working,
-# so the supervising session learns that an agent finished within this many seconds.
-# At 30 branches that is 3,600 GitHub API calls an hour, within the 5,000 allowed.
+# branch, one `orca agent list`, and one `orca agent read` per agent that is not
+# working, so the supervising session learns that an agent finished within this many
+# seconds. At 30 branches that is 3,600 GitHub API calls an hour, within the 5,000
+# allowed.
 WAIT_INTERVAL = 30.0
 WAIT_TIMEOUT_HOURS = 13.0
 EXIT_TIMEOUT = 2
 EXIT_NOTHING_TO_WAIT = 3
 EXIT_POLL_FAILED = 1
-# A gh, git or Herdr call that hangs (a TLS handshake that never completes, say) fails
+# A gh, git or orca call that hangs (a TLS handshake that never completes, say) fails
 # after this long, so a watcher retries it instead of blocking forever unseen. Commands
 # that wait for the user (1Password) or transfer an unknown amount (git over the
 # network) opt out.
@@ -235,18 +241,19 @@ TRANSIENT_GH_ERROR = re.compile(
     r"|no such host|could not resolve host|error connecting|temporary failure",
     re.IGNORECASE,
 )
-READ_LINES = "120"  # recent agent output searched for the closing line
+READ_ENTRIES = "20"  # newest transcript entries searched for the closing line
 NEEDS_YOU = "This needs you"
 ALL_CLEAR = "Nothing here needs you"
 # The agent's closing line (assets/prompt.md): a line that starts with one of the two
-# sentences, whatever indentation, bullet or markdown emphasis the pane puts before
+# sentences, whatever indentation, bullet or markdown emphasis the agent puts before
 # it. Prompts quote both mid-line ("End with 'Nothing here needs you' or 'This needs
 # you: ...'"), so a match anywhere in a line is not the agent's answer.
 CLOSING_LINE = re.compile(rf"^[\s>*_`#•-]*({NEEDS_YOU}|{ALL_CLEAR})\b")
-# Herdr agent states after a turn ends. `blocked` means the agent waits for input
-# or hit a provider failure; any other unknown state is never treated as finished.
-FINISHED_STATUSES = {"idle", "done"}
-BLOCKED_STATUS = "blocked"
+# Orca's agent states are working, blocked, waiting and done; blocked and waiting
+# both mean the agent waits for a person. Any other state is never treated as
+# finished.
+FINISHED_STATUS = "done"
+BLOCKED_STATUSES = {"blocked", "waiting"}
 HEAD_MOVED = "PR head moved since record"
 OMP_CONFIG_SETTING = "agent.ompConfig"
 READ_PATHS_SETTING = "agent.readPaths"
@@ -374,23 +381,108 @@ def git_config(key: str, *, cwd: str | None = None) -> str | None:
     return result.stdout.strip() or None
 
 
-class Herdr:
-    def __init__(self, session: str | None) -> None:
-        self.session = session
-        self._prefix = ["herdr", "--session", session] if session else ["herdr"]
+def orca(*args: str, timeout: float | None = COMMAND_TIMEOUT) -> dict[str, Any]:
+    """Run an ``orca`` command with ``--json`` and return its ``result``."""
+    try:
+        return json.loads(run([ORCA, *args, "--json"], timeout=timeout))["result"]
+    except CommandError as exc:
+        try:
+            error = json.loads(exc.detail)["error"]
+        except (ValueError, KeyError, TypeError):
+            raise exc from None
+        raise StepError(
+            f"`orca {' '.join(args[:2])}` failed: {error.get('code')}:"
+            f" {error.get('message')}"
+        ) from exc
 
-    def call(self, *args: str) -> dict[str, Any]:
-        return run_json([*self._prefix, *args])["result"]
 
-    def read(self, agent: str) -> str:
-        """The agent's recent terminal output; unlike ``call``, plain text."""
-        return run(
-            [
-                *self._prefix,
-                *("agent", "read", agent, "--source", "recent-unwrapped"),
-                *("--lines", READ_LINES),
-            ]
+def main_checkout() -> str:
+    """The repository's main checkout, the path Orca knows the project by."""
+    listed = run(["git", "worktree", "list", "--porcelain"]).splitlines()
+    return listed[0].removeprefix("worktree ")
+
+
+def agent_rows() -> list[dict[str, Any]]:
+    """Every agent Orca lists on this machine."""
+    listed = orca("agent", "list")
+    if listed.get("truncated"):
+        raise StepError("`orca agent list` was truncated; an agent may be missing")
+    return listed["agents"]
+
+
+def group_agent(
+    entry: dict[str, Any], rows: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    """The agent in ``entry``'s worktree: the most recently updated one."""
+    mine = [row for row in rows if row.get("worktreeId") == entry["worktree_id"]]
+    return max(mine, key=lambda row: row.get("updatedAt") or 0, default=None)
+
+
+def agent_text(live: dict[str, Any]) -> str:
+    """The agent's recent messages, oldest first.
+
+    Orca keeps the start of each message and cuts a long one, which is why the
+    closing line is the first line of a final message (assets/prompt.md).
+    """
+    session = live.get("orcaSessionId")
+    if not session:
+        return ""
+    entries = orca(
+        "agent", "read", f"orca_session_id:{session}", "--limit", READ_ENTRIES
+    )["entries"]
+    return "\n".join(
+        entry.get("text") or ""
+        for entry in entries
+        if entry.get("kind") == "message" and entry.get("role") == "assistant"
+    )
+
+
+def orca_worktrees(top: str) -> dict[str, dict[str, Any]]:
+    """Orca's worktrees of the repository at ``top``, by Orca worktree id."""
+    listed = orca(
+        "worktree", "list", "--repo", f"path:{top}", "--limit", ORCA_LIST_LIMIT
+    )
+    if listed.get("truncated"):
+        raise StepError("`orca worktree list` was truncated")
+    return {worktree["id"]: worktree for worktree in listed["worktrees"]}
+
+
+def terminal_command(command: str, agent_args: list[str], prompt_file: Path) -> str:
+    """The shell line typed into a group's terminal.
+
+    The terminal's own shell starts the agent, because Orca's shell integration
+    wraps agent commands: for omp it adds the extension that reports the agent's
+    state. The assignment fails the line when ``env`` fails, so an agent never
+    starts without the signing environment.
+    """
+    env = shlex.join(["python3", str(SCRIPT), "env"])
+    agent = shlex.join([command, *agent_args])
+    prompt = shlex.quote(str(prompt_file))
+    return (
+        f'parallel_issues_env="$({env})" && eval "$parallel_issues_env"'
+        f' && {agent} "$(cat {prompt})"'
+    )
+
+
+def await_working(worktree_id: str, agent: str) -> None:
+    """Wait until Orca lists a working agent in the new worktree.
+
+    That proves the prompt started a turn. Waiting for the turn to end would
+    block for hours.
+    """
+    deadline = time.monotonic() + AGENT_START_SECONDS
+    while True:
+        listed = orca(
+            "agent", "list", "--worktree", f"id:{worktree_id}", "--state", "working"
         )
+        if listed["agents"]:
+            return
+        if time.monotonic() >= deadline:
+            raise StepError(
+                f"{agent} did not start working within {AGENT_START_SECONDS:g} s;"
+                " check its terminal in Orca"
+            )
+        time.sleep(AGENT_START_PAUSE)
 
 
 def common_dir() -> str:
@@ -776,55 +868,9 @@ def keep_awake() -> int | None:
     ).pid
 
 
-def submit(herdr: Herdr, agent: str) -> None:
-    """Make sure the prompt started a turn.
-
-    omp shows a long paste as an attachment and can leave it in the input box, so
-    when no turn starts the prompt gets one more Enter. Waiting for the turn to end
-    would block for hours; reaching ``working`` is enough.
-    """
-    for attempt in range(2):
-        try:
-            herdr.call(
-                "agent", "wait", agent, "--until", "working", "--timeout", "15000"
-            )
-            return
-        except StepError:
-            if attempt == 0:
-                herdr.call("agent", "send-keys", agent, "enter")
-    raise StepError(f"{agent} did not start working after the prompt; check its pane")
-
-
-def start_agent(
-    herdr: Herdr, agent: str, kind: str, pane: str, agent_args: list[str]
-) -> None:
-    """Start ``agent`` in ``pane``, waiting while the pane's shell is still starting."""
-    deadline = time.monotonic() + PANE_READY_SECONDS
-    while True:
-        try:
-            herdr.call(
-                "agent",
-                "start",
-                agent,
-                "--kind",
-                kind,
-                "--pane",
-                pane,
-                "--timeout",
-                AGENT_START_TIMEOUT_MS,
-                "--",
-                *agent_args,
-            )
-            return
-        except StepError as exc:
-            if "agent_pane_busy" not in str(exc) or time.monotonic() >= deadline:
-                raise
-            time.sleep(PANE_READY_PAUSE)
-
-
-def with_omp_config(kind: str, agent_args: list[str]) -> list[str]:
+def with_omp_config(command: str, agent_args: list[str]) -> list[str]:
     """Add the omp config overlay named by ``agent.ompConfig`` to ``agent_args``."""
-    setting = git_config(OMP_CONFIG_SETTING) if kind == "omp" else None
+    setting = git_config(OMP_CONFIG_SETTING) if command == "omp" else None
     if not setting or any(
         arg == "--config" or arg.startswith("--config=") for arg in agent_args
     ):
@@ -836,12 +882,14 @@ def with_omp_config(kind: str, agent_args: list[str]) -> list[str]:
 
 
 def launch(
-    values: list[str], kind: str, agent_args: list[str], herdr: Herdr, dry_run: bool
+    values: list[str], command: str, agent_args: list[str], dry_run: bool
 ) -> int:
+    if shutil.which(command) is None:
+        raise StepError(f"agent command {command} is not on PATH")
     groups = parse_groups(values)
-    agent_args = with_omp_config(kind, agent_args)
+    agent_args = with_omp_config(command, agent_args)
     if dry_run:
-        print(f"agent command: {kind} {shlex.join(agent_args)}")
+        print(f"agent command: {command} {shlex.join(agent_args)}")
     template = Template(PROMPT_TEMPLATE.read_text())
     references = read_paths()
     repo = run_json(
@@ -850,20 +898,19 @@ def launch(
     owner, name = repo["owner"]["login"], repo["name"]
     base = f"origin/{repo['defaultBranchRef']['name']}"
     me = run(["gh", "api", "user", "--jq", ".login"]).strip()
-    top = run(["git", "rev-parse", "--show-toplevel"]).strip()
+    top = main_checkout()
     github_git(["git", "fetch", "--quiet", "origin"])
 
     email, source, allowed_signers = signing_settings()
-    live_agents: set[str] = set()
-    env_flags: list[str] = []
     if not dry_run:
-        public, socket = launch_key(source, email, allowed_signers)
-        env_flags = [
-            flag
-            for key, value in agent_env(public, socket).items()
-            for flag in ("--env", f"{key}={value}")
-        ]
-        live_agents = {a.get("name") for a in herdr.call("agent", "list")["agents"]}
+        try:
+            orca("repo", "show", "--repo", f"path:{top}")
+        except StepError as exc:
+            raise StepError(
+                f"{top} is not an Orca project ({exc}); add it with"
+                f" `orca repo add --path {top}`"
+            ) from exc
+        _, socket = launch_key(source, email, allowed_signers)
         # Recorded so that `clean` can stop both once this repository's groups are
         # gone, instead of leaving them to their timeouts.
         record_run(socket, keep_awake())
@@ -882,8 +929,6 @@ def launch(
                 branches.append(branch)
                 blocks.append(issue_block(number, branch, issue))
             agent = agent_name(name, group[0])
-            if agent in live_agents:
-                raise StepError(f"a live Herdr agent is already named {agent}")
             with state() as entries:
                 if agent in entries:
                     raise StepError(f"{agent} is already recorded; run clean first")
@@ -902,52 +947,51 @@ def launch(
                 print("-" * 72, prompt.rstrip(), "-" * 72, sep="\n")
                 continue
 
-            workspace_label = f"{name} {label}"
-            created = herdr.call(
+            created = orca(
                 "worktree",
                 "create",
-                "--cwd",
-                top,
+                "--repo",
+                f"path:{top}",
+                "--name",
+                "issue-" + "-".join(str(number) for number in group),
                 "--branch",
                 branches[0],
-                "--base",
+                "--base-branch",
                 base,
-                "--label",
-                workspace_label,
-                "--no-focus",
-            )
-            workspace = created["workspace"]
-            path = os.path.realpath(workspace["worktree"]["checkout_path"])
+                "--parent-worktree",
+                f"path:{top}",
+                timeout=None,
+            )["worktree"]
+            created_branch = (created.get("branch") or "").removeprefix("refs/heads/")
+            if created_branch != branches[0]:
+                raise StepError(
+                    f"Orca created {created.get('branch')} instead of {branches[0]} in"
+                    f" {created['path']}; remove it with `orca worktree rm`"
+                )
+            path = os.path.realpath(created["path"])
             with state() as entries:
                 entries[agent] = {
                     "issues": group,
                     "branches": branches,
                     "path": path,
-                    "workspace_id": workspace["workspace_id"],
-                    "label": workspace_label,
-                    "herdr_session": herdr.session,
+                    "worktree_id": created["id"],
                     "submitted": {},
                 }
             # A failure from here on leaves the recorded worktree for inspection.
-            # `worktree create` takes no environment, so the agent runs in a pane
-            # split with one, and the original pane goes away.
-            root_pane = created["root_pane"]["pane_id"]
-            pane = herdr.call(
-                "pane",
-                "split",
-                root_pane,
-                "--direction",
-                "right",
-                "--cwd",
-                path,
-                *env_flags,
-                "--no-focus",
-            )["pane"]["pane_id"]
-            herdr.call("pane", "close", root_pane)
-            start_agent(herdr, agent, kind, pane, agent_args)
-            herdr.call("agent", "prompt", agent, prompt)
-            submit(herdr, agent)
-            live_agents.add(agent)
+            git_dir = run(["git", "rev-parse", "--absolute-git-dir"], cwd=path).strip()
+            prompt_file = Path(git_dir) / PROMPT_FILE
+            prompt_file.write_text(prompt)
+            orca(
+                "terminal",
+                "create",
+                "--worktree",
+                f"id:{created['id']}",
+                "--title",
+                agent,
+                "--command",
+                terminal_command(command, agent_args, prompt_file),
+            )
+            await_working(created["id"], agent)
             print(f"{label}: {agent} started on {branches[0]}")
         except StepError as exc:
             failures += 1
@@ -1090,27 +1134,27 @@ def says_needs_you(output: str) -> bool:
 
 
 def inspect_group(
-    agent: str, entry: dict[str, Any], live: dict[str, Any] | None, herdr: Herdr
+    agent: str, entry: dict[str, Any], live: dict[str, Any] | None
 ) -> dict[str, Any]:
     """Classify one group; ``signature`` identifies its state for acknowledging.
 
     A working agent is never ``done``, whatever was recorded before it resumed, and
-    neither is a blocked one: Herdr reports ``blocked`` when the agent waits for the
-    user or a provider failed, so it needs the user even if its old records are
-    complete. Only an agent Herdr reports as finished can be ``done``, or ``needs-you``
-    by its closing line (``says_needs_you``).
+    neither is a blocked or waiting one: Orca reports those states when the agent
+    waits for a person, so it needs the user even if its old records are complete.
+    Only an agent Orca reports ``done`` can be ``done``, or ``needs-you`` by its
+    closing line (``says_needs_you``).
     """
     branches = [branch_report(branch, entry) for branch in entry["branches"]]
-    agent_status = live.get("agent_status") if live else None
+    agent_status = live.get("state") if live else None
     if live is None:
         state_name = "gone"
     elif agent_status == "working":
         state_name = "working"
-    elif agent_status == BLOCKED_STATUS or (
-        agent_status in FINISHED_STATUSES and says_needs_you(herdr.read(agent))
+    elif agent_status in BLOCKED_STATUSES or (
+        agent_status == FINISHED_STATUS and says_needs_you(agent_text(live))
     ):
         state_name = "needs-you"
-    elif agent_status in FINISHED_STATUSES and all(b["submitted"] for b in branches):
+    elif agent_status == FINISHED_STATUS and all(b["submitted"] for b in branches):
         state_name = "done"
     else:
         state_name = "stopped"
@@ -1121,7 +1165,12 @@ def inspect_group(
             for b in branches
         ],
     }
-    return {"state": state_name, "branches": branches, "signature": signature}
+    return {
+        "state": state_name,
+        "path": entry["path"],
+        "branches": branches,
+        "signature": signature,
+    }
 
 
 def recorded_groups() -> dict[str, dict[str, Any]]:
@@ -1129,15 +1178,16 @@ def recorded_groups() -> dict[str, dict[str, Any]]:
         return dict(entries)
 
 
-def inspect_groups(
-    herdr: Herdr, groups: dict[str, dict[str, Any]]
-) -> dict[str, dict[str, Any]]:
-    """Report on the groups launched in this Herdr session, by issue order."""
-    agents = {a.get("name"): a for a in herdr.call("agent", "list")["agents"]}
+def inspect_groups(groups: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Report on every recorded group, by issue order, from one Orca agent list.
+
+    Orca's agent states are ``working``, ``blocked``, ``waiting`` and ``done``; a
+    group whose worktree has no agent is ``gone``.
+    """
+    rows = agent_rows()
     return {
-        agent: inspect_group(agent, entry, agents.get(agent), herdr)
+        agent: inspect_group(agent, entry, group_agent(entry, rows))
         for agent, entry in sorted(groups.items(), key=lambda item: item[1]["issues"])
-        if entry.get("herdr_session") == herdr.session
     }
 
 
@@ -1147,6 +1197,7 @@ def render(reports: dict[str, dict[str, Any]], changed: set[str]) -> str:
         lines.append(
             f"{agent}: {report['state']}{' (changed)' if agent in changed else ''}"
         )
+        lines.append(f"  worktree: {report['path']}")
         for b in report["branches"]:
             pr = f"{b['pr_state'].lower()} {b['url']}" if b["pr"] else "no PR"
             recorded = "recorded" if b["recorded"] else "not recorded"
@@ -1163,16 +1214,14 @@ def acknowledge(reports: dict[str, dict[str, Any]]) -> None:
                 entries[agent]["acknowledged"] = report["signature"]
 
 
-def poll(
-    herdr: Herdr,
-) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+def poll() -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
     """Return (recorded groups, their reports); forget acknowledgements of workers.
 
     A group seen working has moved on, so the state it ends in is news even when it
     equals the one that was acknowledged.
     """
     groups = recorded_groups()
-    reports = inspect_groups(herdr, groups)
+    reports = inspect_groups(groups)
     resumed = [
         agent
         for agent, report in reports.items()
@@ -1223,7 +1272,7 @@ def log_poll(reports: dict[str, dict[str, Any]]) -> None:
     print(line, file=sys.stderr, flush=True)
 
 
-def wait_for_change(herdr: Herdr, interval: float, hours: float) -> int:
+def wait_for_change(interval: float, hours: float) -> int:
     """Poll until a group that is not working has a state nobody was told about.
 
     A done group counts only after ``DONE_SETTLE`` seconds of staying done, so omp's
@@ -1243,7 +1292,7 @@ def wait_for_change(herdr: Herdr, interval: float, hours: float) -> int:
     while True:
         pause = interval
         try:
-            groups, reports = poll(herdr)
+            groups, reports = poll()
         except StepError as exc:
             if not failed_polls:
                 failing_since = time.monotonic()
@@ -1295,28 +1344,17 @@ def wait_for_change(herdr: Herdr, interval: float, hours: float) -> int:
         time.sleep(min(pause, remaining))
 
 
-def status(herdr: Herdr, ack: bool) -> int:
+def status(ack: bool) -> int:
     groups = recorded_groups()
     if not groups:
         print("No recorded groups.")
         return 0
-    reports = inspect_groups(herdr, groups)
-    for agent, entry in sorted(groups.items(), key=lambda item: item[1]["issues"]):
-        if agent not in reports:
-            print(f"{agent}: launched in Herdr session {entry.get('herdr_session')}")
-    if reports:
-        print(render(reports, set()))
+    reports = inspect_groups(groups)
+    print(render(reports, set()))
     if ack:
         acknowledge(reports)
         print(f"Acknowledged {len(reports)} group(s).")
     return 0
-
-
-def inside(path: str | None, root: str) -> bool:
-    if not path:
-        return False
-    real = os.path.realpath(path)
-    return real == root or real.startswith(root + os.sep)
 
 
 def worktree_branches() -> dict[str, str]:
@@ -1333,20 +1371,17 @@ def worktree_branches() -> dict[str, str]:
 def blockers(
     agent: str,
     entry: dict[str, Any],
-    herdr: Herdr,
     worktrees: dict[str, str],
-    panes: list[dict[str, Any]],
     workspaces: dict[str, dict[str, Any]],
-    agents: dict[str | None, dict[str, Any]],
+    rows: list[dict[str, Any]],
 ) -> tuple[list[str], str | None, dict[str, set[str]]]:
-    """Return (reasons to keep the group, owned workspace id, removable heads).
+    """Return (reasons to keep the group, owned Orca worktree id, removable heads).
 
+    ``workspaces`` are Orca's worktrees of the repository and ``rows`` Orca's agents.
     A branch, local or on origin, may be deleted only at a commit its merged pull
     request accounts for: the one ``record`` stored, or the head the pull request
     was merged with. Anything else is work that would be lost.
     """
-    if entry.get("herdr_session") != herdr.session:
-        return [f"launched in Herdr session {entry.get('herdr_session')}"], None, {}
     reasons, removable = [], {}
     for branch in entry["branches"]:
         heads = {branch: branch_head(branch), f"origin/{branch}": remote_head(branch)}
@@ -1376,35 +1411,17 @@ def blockers(
             reasons.append(f"worktree has {worktrees[path]} checked out")
         elif os.path.isdir(path) and run(["git", "status", "--porcelain"], cwd=path):
             reasons.append("worktree has uncommitted changes")
-    # The workspace is owned whether or not its worktree still exists: removing a
-    # worktree by hand leaves the workspace, and the agent in it, behind.
-    workspace = workspaces.get(entry["workspace_id"])
-    checkout = ((workspace or {}).get("worktree") or {}).get("checkout_path")
+    workspace = workspaces.get(entry["worktree_id"])
     owned = None
-    if (
-        workspace
-        and workspace.get("label") == entry["label"]
-        and inside(checkout, path)
-    ):
-        owned = entry["workspace_id"]
-    if owned and owned == os.environ.get("HERDR_WORKSPACE_ID"):
+    if workspace and os.path.realpath(workspace["path"]) == path:
+        owned = entry["worktree_id"]
+    if owned and owned == os.environ.get("ORCA_WORKTREE_ID"):
         reasons.append(
-            f"clean runs inside its Herdr workspace {owned}; run it from the main"
-            " checkout's workspace"
+            "clean runs inside its Orca workspace; run it from the main checkout"
         )
-    live = agents.get(agent)
-    if live and live.get("agent_status") in {"working", BLOCKED_STATUS}:
-        reasons.append(f"agent {agent} is still {live['agent_status']}")
-    others = sorted(
-        {
-            p["workspace_id"]
-            for p in panes
-            if p["workspace_id"] != owned
-            and (inside(p.get("cwd"), path) or inside(p.get("foreground_cwd"), path))
-        }
-    )
-    if others:
-        reasons.append(f"worktree is in use by Herdr workspace {', '.join(others)}")
+    live = group_agent(entry, rows)
+    if live and live.get("state") in {"working", *BLOCKED_STATUSES}:
+        reasons.append(f"agent {agent} is still {live['state']}")
     return reasons, owned, removable
 
 
@@ -1412,29 +1429,29 @@ def remote_head(branch: str) -> str | None:
     return ref_head(f"refs/remotes/origin/{branch}")
 
 
-def open_workspaces(herdr: Herdr) -> dict[str, dict[str, Any]]:
-    return {w["workspace_id"]: w for w in herdr.call("workspace", "list")["workspaces"]}
-
-
 def remove_group(
     entry: dict[str, Any],
-    herdr: Herdr,
     worktrees: dict[str, str],
     owned: str | None,
     removable: dict[str, set[str]],
 ) -> None:
-    """Remove the worktree, close the workspace and its agent, delete the branches."""
+    """Remove the worktree through Orca, which stops its terminals and agent, then
+    delete the branches.
+    """
     path = entry["path"]
-    if path in worktrees:
-        if owned:
-            # Refuses a dirty worktree, and then leaves the workspace open.
-            herdr.call("worktree", "remove", "--workspace", owned)
-        else:
-            run(["git", "worktree", "remove", path])
-    if owned and owned in open_workspaces(herdr):
-        herdr.call("workspace", "close", owned)
+    if owned:
+        # Stops the workspace's terminals and agent, refuses a dirty worktree, and
+        # keeps the branch, which is deleted below only at an allowed commit.
+        removed = orca("worktree", "rm", "--worktree", f"id:{owned}", timeout=None)
+        if removed.get("removed") is not True:
+            raise StepError(
+                f"Orca did not confirm the removal of {path}; check"
+                f" `orca worktree show --worktree id:{owned}`"
+            )
+    elif path in worktrees:
+        run(["git", "worktree", "remove", path])
     for branch, allowed in removable.items():
-        # The agent may have committed or pushed before its workspace closed.
+        # The agent may have committed or pushed before Orca stopped it.
         if (head := branch_head(branch)) is not None:
             if head not in allowed:
                 raise StepError(f"{branch} moved during removal; kept")
@@ -1586,26 +1603,16 @@ def exec_command(command: list[str]) -> int:
         raise StepError(f"cannot run {command[0]}: {exc.strerror}") from exc
 
 
-def leftovers(herdr: Herdr, repo_name: str, entries: dict[str, Any]) -> list[str]:
+def leftovers(entries: dict[str, Any]) -> list[str]:
     """What a launch created that no recorded group accounts for any more.
 
-    These are typically the remains of a cleanup done by hand: a workspace whose
-    worktree was deleted, a branch that was never removed or that gained commits
-    after its pull request merged, or a launch's caffeinate or signing agent that
-    nothing recorded.
+    These are typically the remains of a cleanup done by hand: a worktree left
+    behind, a branch that was never removed or that gained commits after its pull
+    request merged, or a launch's caffeinate or signing agent that nothing recorded.
+    An Orca workspace of a launch is a git worktree on an issue branch, so the
+    worktree check reports it.
     """
     found = []
-    workspace_ids = {e["workspace_id"] for e in entries.values()}
-    for workspace in open_workspaces(herdr).values():
-        label = workspace.get("label", "")
-        if (
-            label.startswith(f"{repo_name} #")
-            and workspace["workspace_id"] not in workspace_ids
-        ):
-            found.append(
-                f"Herdr workspace {workspace['workspace_id']} ({label}) belongs to no"
-                " recorded group; close it once nothing in it is needed"
-            )
     paths = {e["path"] for e in entries.values()}
     branches = {b for e in entries.values() for b in e["branches"]}
     for path, branch in worktree_branches().items():
@@ -1672,13 +1679,12 @@ def unrecorded_processes() -> list[str]:
     return found
 
 
-def clean(herdr: Herdr, dry_run: bool) -> int:
+def clean(dry_run: bool) -> int:
     """Remove every merged group, then whatever its launch left running.
 
     Exits nonzero while anything is kept or left over, so a clean run is one that
     prints no ``keep``, ``FAILED`` or ``leftover`` line.
     """
-    repo_name = run_json(["gh", "repo", "view", "--json", "name"])["name"]
     github_git(["git", "fetch", "--quiet", "--prune", "origin"])
     if not dry_run:
         # Forget worktrees whose directory was deleted by hand before judging them.
@@ -1686,17 +1692,15 @@ def clean(herdr: Herdr, dry_run: bool) -> int:
     with state() as entries:
         groups = dict(entries)
     worktrees = worktree_branches()
-    panes = herdr.call("pane", "list")["panes"]
-    workspaces = open_workspaces(herdr)
-    agents = {a.get("name"): a for a in herdr.call("agent", "list")["agents"]}
+    workspaces = orca_worktrees(main_checkout())
+    rows = agent_rows()
 
     problems = 0
     remaining = dict(groups)
-    parents = set()
     for agent, entry in sorted(groups.items(), key=lambda item: item[1]["issues"]):
         try:
             reasons, owned, removable = blockers(
-                agent, entry, herdr, worktrees, panes, workspaces, agents
+                agent, entry, worktrees, workspaces, rows
             )
             if reasons:
                 problems += 1
@@ -1705,14 +1709,14 @@ def clean(herdr: Herdr, dry_run: bool) -> int:
                     print(f"          {reason}")
                 continue
             if dry_run:
-                print(f"remove  {agent} (workspace {owned or 'already closed'})")
+                where = "Orca worktree" if owned else "no Orca worktree"
+                print(f"remove  {agent} ({where})")
                 del remaining[agent]
                 continue
-            remove_group(entry, herdr, worktrees, owned, removable)
+            remove_group(entry, worktrees, owned, removable)
             with state() as entries:
                 del entries[agent]
             del remaining[agent]
-            parents.add(os.path.dirname(entry["path"]))
             print(f"removed {agent}")
         except StepError as exc:
             problems += 1
@@ -1720,14 +1724,9 @@ def clean(herdr: Herdr, dry_run: bool) -> int:
 
     if not dry_run:
         run(["git", "worktree", "prune"])
-        # Herdr keeps each repository's worktrees in one directory; drop it when the
-        # last of them is gone.
-        for parent in parents:
-            with contextlib.suppress(OSError):
-                os.rmdir(parent)
     if not remaining:
         release_run(dry_run)
-    for leftover in leftovers(herdr, repo_name, remaining if not dry_run else groups):
+    for leftover in leftovers(remaining if not dry_run else groups):
         problems += 1
         print(f"leftover  {leftover}")
     if not groups and not problems:
@@ -1743,18 +1742,16 @@ def main() -> None:
         argv, agent_args = argv[:split], argv[split + 1 :]
 
     parser = argparse.ArgumentParser(description=USAGE)
-    parser.add_argument(
-        "--herdr-session",
-        metavar="NAME",
-        help="target this named Herdr session instead of the one this pane is in",
-    )
     commands = parser.add_subparsers(dest="command", required=True)
     launch_parser = commands.add_parser("launch", help="start one agent per group")
     launch_parser.add_argument(
         "groups", nargs="+", metavar="GROUP", help="issues, bottom first: 14,27"
     )
     launch_parser.add_argument(
-        "--kind", default="omp", help="Herdr agent kind to start (default: omp)"
+        "--agent",
+        dest="agent_command",
+        default="omp",
+        help="agent CLI to start in each group's terminal (default: omp)",
     )
     launch_parser.add_argument(
         "--dry-run", action="store_true", help="check issues and print prompts only"
@@ -1841,25 +1838,28 @@ def main() -> None:
 
     if missing := [tool for tool in REQUIRED_TOOLS if shutil.which(tool) is None]:
         sys.exit(f"Missing tools: {', '.join(missing)}")
-    needs_herdr = args.command in ("status", "clean") or (
-        args.command == "launch" and not args.dry_run
-    )
-    if needs_herdr and not args.herdr_session and os.environ.get("HERDR_ENV") != "1":
-        sys.exit("Run this from a Herdr pane, or pass --herdr-session NAME.")
-
-    herdr = Herdr(args.herdr_session)
     try:
+        needs_orca = args.command in ("status", "clean") or (
+            args.command == "launch" and not args.dry_run
+        )
+        if needs_orca:
+            if shutil.which(ORCA) is None:
+                raise StepError(f"{ORCA} is not on PATH; run this in an Orca terminal")
+            if not orca("status").get("runtime", {}).get("reachable"):
+                raise StepError(
+                    "Orca is not reachable; start Orca, then run this again"
+                )
         if args.command == "launch":
             if agent_args is None:
-                agent_args = DEFAULT_AGENT_ARGS.get(args.kind, [])
-            code = launch(args.groups, args.kind, agent_args, herdr, args.dry_run)
+                agent_args = DEFAULT_AGENT_ARGS.get(args.agent_command, [])
+            code = launch(args.groups, args.agent_command, agent_args, args.dry_run)
         elif args.command == "record":
             code = record()
         elif args.command == "status":
             if args.wait:
-                code = wait_for_change(herdr, args.interval, args.timeout)
+                code = wait_for_change(args.interval, args.timeout)
             else:
-                code = status(herdr, args.ack)
+                code = status(args.ack)
         elif args.command == "key":
             code = key(args.action, args.refresh)
         elif args.command == "env":
@@ -1867,7 +1867,7 @@ def main() -> None:
         elif args.command == "exec":
             code = exec_command(agent_args or [])
         else:
-            code = clean(herdr, args.dry_run)
+            code = clean(args.dry_run)
     except StepError as exc:
         sys.exit(f"FAILED: {exc}")
     sys.exit(code)

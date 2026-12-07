@@ -16,7 +16,7 @@ repos:
       - id: actionlint
 
   - repo: https://github.com/rvben/rumdl-pre-commit
-    rev: bee5361e50c9567f79945d8f6f5743b4c77a8bd9  # frozen: v0.3.7
+    rev: bbae6c7d03f733058116f922c835a7fd500ce30a  # frozen: v0.3.10
     hooks:
       - id: rumdl-fmt
       - id: rumdl-check

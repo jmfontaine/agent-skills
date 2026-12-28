@@ -43,6 +43,9 @@ Each works on its own.
 - [`python-codebase-review`](skills/python-codebase-review/SKILL.md): Review a whole
   Python codebase with parallel reviewers on a ruff, type checker, and pytest baseline,
   and write a verified, prioritized list of fixes and improvements to `REVIEW.md`.
+- [`python-profiling`](skills/python-profiling/SKILL.md): Find Python bottlenecks,
+  investigate slow operations and memory growth, and measure whether an optimization
+  helps. Includes a Tachyon launcher for isolated profiling with uv.
 - [`retro`](skills/retro/SKILL.md): Review recent coding-agent sessions for friction
   and mistakes, trace each to the skill or instruction that allowed it, and propose
   evidence-backed changes for approval.

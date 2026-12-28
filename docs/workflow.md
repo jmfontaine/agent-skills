@@ -54,6 +54,7 @@ Each skill holds its own rules. This page links to them and does not restate the
 | Commits, the split check, stacked pull requests | [`git-commit`](../skills/git-commit/SKILL.md) |
 | Batches, waves, and groups of unattended agents | [`parallel-issues`](../skills/parallel-issues/SKILL.md) |
 | Whole-codebase review of a Python project | [`python-codebase-review`](../skills/python-codebase-review/SKILL.md) |
+| Python performance audits, investigations and optimization validation | [`python-profiling`](../skills/python-profiling/SKILL.md) |
 | Checking the findings of a review file | [`review-verification`](../skills/review-verification/SKILL.md) |
 
 ## Glossary
@@ -129,7 +130,9 @@ Install only what the skills you use need.
 | [1Password CLI](https://developer.1password.com/docs/cli) (`op`) | `parallel-issues` | Reads the agent's signing key for unattended commits |
 | Python 3.10+ | `parallel-issues`, `retro` | Runs the skills' scripts: the launcher, the session digests |
 | [omp](https://omp.sh) | `parallel-issues`, `python-codebase-review`, `retro` | Agents and reviews run as omp sessions and `task` subagents; `retro` reads omp's session transcripts |
-| [uv](https://docs.astral.sh/uv/) | `uv` | Python dependency management; the skill stops when `uv` is missing |
+| [uv](https://docs.astral.sh/uv/) | `uv`, `python-profiling` | Dependency management for `uv`; interpreter discovery and isolated environments for the optional Tachyon launcher |
+| Bash and uv-managed CPython 3.15; on macOS, `codesign` and `plutil` | `python-profiling` | Run the bundled Tachyon launcher |
+| [pyperf](https://pyperf.readthedocs.io/) | `python-profiling` | Optional benchmark runner for before and after comparisons |
 | ruff, a type checker, pytest | `python-codebase-review` | The baseline the review builds on, from the project's own tooling |
 
 Personal policies belong in your own agent instruction files, not in the skills:

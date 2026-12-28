@@ -17,8 +17,8 @@ own branch and pull request, opening an issue for it when it is committed work.
 - Compare the diff with the issue's acceptance criteria and out-of-scope list, and with
   the brief's exclusions when a brief exists. Remove anything that does not belong.
 
-Interactive work gets no review before each commit: its one agent review runs on the
-open pull request (see "Deliver for Maintainer Review").
+For interactive work, run the agent review on the open pull request, not before each
+commit (see "Deliver for Maintainer Review").
 
 ## Open
 
@@ -58,6 +58,22 @@ stack. Without `--auto` it opens an editor that needs an interactive terminal, a
 pull requests are drafts unless you pass `--open`. A lower layer's body uses `Refs #N`;
 the layer that completes the issue uses `Closes #N`.
 
+## Version-Only Pull Requests
+
+Skip the automatic agent review only when the repository's agent instruction files
+on the base branch explicitly allow it and say how to verify a version-only change.
+Check the entire pull request diff against that rule. Only the project's own version
+and its matching copies may change. A dependency bump is not a version-only change,
+even on a release branch. Never decide from the title, labels or branch name.
+
+Check again whenever the head or base changes. If the rule is absent, the diff is
+incomplete or anything is uncertain, run the agent review. Always review a stack as
+a whole and honor an explicit request for review.
+
+When the exception applies, wait for the required checks and report what qualified
+the pull request instead of posting an agent review. The exception changes neither
+CI nor maintainer review and grants no permission to merge.
+
 ## Deliver for Maintainer Review
 
 Opening the pull request does not end the task. Take it to the point where the
@@ -65,7 +81,8 @@ maintainer only has to review and merge, without asking along the way:
 
 1. **Checks.** Wait for them: `gh pr checks <n> --watch`. Fix a failure the change
    caused with a new commit. Note in the pull request a failure it did not cause.
-2. **Agent review.** Run it on the pull request head as the review reference describes,
+2. **Agent review.** Unless the [version-only exception](#version-only-pull-requests)
+   applies, run it on the pull request head as the review reference describes,
    including who reviews. One review covers a stack. Where the agent cannot start the
    reviewer subagent, stop here and tell the user the pull request is ready for an agent
    review from a fresh session.
@@ -74,12 +91,12 @@ maintainer only has to review and merge, without asking along the way:
    or a claim about behavior is verified by running it, not by re-reading. Rerun the
    checks, then have the reviewer check the fixes only. Stop after three review rounds.
    A finding you reject stays open, with your reason.
-4. **Post.** Post one agent review of the final head on the pull request (see the
-   review reference).
+4. **Post.** If reviewed, post one agent review of the final head on the pull request
+   (see the review reference).
 5. **Report.** End with one of:
-   - **Ready for your review:** the pull request link, the review's verdict, the
-     checks' state, what the review changed, and proposed follow-up issues, which wait
-     for the user's approval before being filed.
+   - **Ready for your review:** the pull request link, the checks' state, the review's
+     verdict and what it changed (or why the review was skipped), and proposed follow-up
+     issues, which wait for the user's approval before being filed.
    - **Blocked:** what needs the user, and why. Only these stop a delivery: a change to
      scope or acceptance criteria (see below); a stop rule's condition being met; a
      setting outside the repository, such as a ruleset managed as code; a conflict

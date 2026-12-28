@@ -14,6 +14,9 @@ covers a pull request, or a whole stack. Agents never approve or request changes
 
 ## Run an Agent Review
 
+For automatic reviews during delivery, check the
+[version-only exception](pull-requests.md#version-only-pull-requests) first.
+
 Independence matters: an author rarely spots what they already rationalized. The
 reviewer is the omp `reviewer` agent, started from a `task` call with
 `"agent": "reviewer"` inside each `tasks[]` item. Omp's configuration chooses its
@@ -152,7 +155,7 @@ Never create a REVIEW.md for a bot. REVIEW.md is always a scratch file.
 
 ## Maintainer Review
 
-The maintainer reads the agent review, the bot review if any, and the diff, then
+The maintainer reads the diff and any agent or bot reviews, then
 merges. GitHub does not let an author approve their own pull request, and pull requests
 opened by an agent through the maintainer's account are authored by the maintainer. In a
 single-maintainer repository, a rule that requires approvals would therefore block every

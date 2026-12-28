@@ -87,7 +87,7 @@ Use these terms and no others. The last column lists the names the workflow reti
 | Deviation | A documented exception in `AGENTS.md` "Deviations From the Shared Workflow" | | |
 | Scratch file | Working material for a task in progress, never committed or cited | Scratch file | |
 | Local review | Unattended runs: fresh reviewer checks the diff before each commit | Pre-push review | Pre-commit review |
-| Agent review | One per PR or stack, fresh context (subagent or new session), posted on the PR: acceptance criteria, scope, correctness, consistency | Code review | Spec check |
+| Agent review | One per PR or stack by default, in a fresh context, posted on the PR: acceptance criteria, scope, correctness, consistency. See the [version-only exception](../skills/github-workflow/references/pull-requests.md#version-only-pull-requests). | Code review | Spec check |
 | Bot review | A hosted review bot's review | Automated code review | |
 | Maintainer review | The maintainer's final review before merging | Maintainer review | User review |
 | Batch | Issues approved in one planning session | Batch | |

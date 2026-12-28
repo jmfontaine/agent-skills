@@ -12,6 +12,9 @@ it, so one edit never leaves a stale duplicate behind.
 
 `Issue → Branch → Pull request → Agent review → Maintainer review → Merge → Cleanup`
 
+A repository can opt out of the automatic agent review for
+[version-only pull requests](references/pull-requests.md#version-only-pull-requests).
+
 ## Orient
 
 Read agent instruction files (AGENTS.md, CLAUDE.md) and the repository's existing GitHub

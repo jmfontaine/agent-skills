@@ -27,6 +27,18 @@ supervising session writes to you through Orca mail: when a note in your input t
 you to run an `orca orchestration check` command, run it and act on the message it
 prints. Run no other `orca` command.
 
+Worktrees share a machine. Stop only your own job, by handle or verified process
+ID, never by name or pattern. Bound each experiment's time, iterations, files and
+bytes. For offline checks, use synthetic credentials and a fake service or transport.
+Check isolation in each new shell or child process before using it: a test's
+in-process patch cannot protect an installed command. Give reviewers the same rules.
+
+If a check may have reached a live service by mistake, affected another job or
+changed anything outside its scope, stop it. Immediately end the turn with
+"This needs you: " and the incident on the first line, even after recovery. Say
+what is known, what is uncertain and what you did, without secrets. The supervisor
+can then alert the user and resume safe work.
+
 Keep every scratch file, such as pull request bodies or notes for a reviewer, in the
 directory `git rev-parse --git-dir` prints. It belongs to this worktree and is removed
 with it; never write to `/tmp` or anywhere else outside the worktree.

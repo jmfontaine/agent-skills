@@ -37,7 +37,13 @@ posted review or to the user: a finding that contradicts them is wrong, so drop 
 2. **Verify.** Run the issue's verification against the PR head in a separate worktree,
    so the maintainer's working tree stays untouched:
    `git fetch origin pull/<n>/head && git worktree add --detach <dir> FETCH_HEAD`.
-   Remove it with `git worktree remove <dir>` when done.
+   Check that the fetched commit is the requested head. Remove the worktree with
+   `git worktree remove <dir>` when done. Stop only jobs you started, by handle or
+   verified process ID, never by name or pattern. Bound a probe's time, iterations,
+   files and bytes before starting it. For offline checks, verify that child processes
+   too use synthetic credentials and an isolated transport. Stop a probe that escapes
+   those limits and immediately report any possible side effects to the caller,
+   even after cleanup.
 3. **Assess.**
    - **Acceptance criteria:** mark each verification item passed, with evidence;
      failed; or unverified.

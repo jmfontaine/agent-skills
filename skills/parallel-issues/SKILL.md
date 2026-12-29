@@ -124,8 +124,13 @@ Planning happens with the user, before anything runs.
    outside the repository's baseline; ask instead. The baseline, and the rule for
    deviations, are in the `github-workflow` skill's `references/repository-setup.md`
    (if installed).
-2. Group the issues. Stack issues that depend on each other, and issues that edit the
-   same files, so that the run keeps going instead of waiting for a merge.
+   Before launching a release, compare its version with the development version
+   and earlier open release milestones, in numeric version order. If earlier work
+   remains or the versions disagree, flag which release would ship first in the
+   approval batch. Recommend finishing the earlier release first. Never silently
+   reorder releases, move issues or rename milestones.
+2. Group the issues. Stack issues that depend on each other or need the same
+   edits, so that the run keeps going instead of waiting for a merge.
    Find the overlap in the code paths the issues cite and in a search of the code.
    Order each group bottom-up: what others depend on first, then smaller changes.
    Stacking issues only because they share files deliberately departs from GitHub's
@@ -139,7 +144,11 @@ Planning happens with the user, before anything runs.
 3. Compare the groups with each other: two groups that edit the same files, including
    shared ones such as test fixtures and configuration, command registries, help text,
    or the documentation index, conflict when the first one merges, and every later one
-   pays a merge round. Stack them, or put them in separate waves.
+   pays a merge round. Stack them or use separate waves when the work itself
+   overlaps. When independent work shares only integration points and parallel
+   implementation is worthwhile, name those files and the merge order in the
+   plan. Recheck them against the merged prerequisites before launch. Prepare
+   overlapping updates locally during CI as described under Merge.
 4. Fill each wave with as many independent groups as the machine and the model quota
    allow: width before depth. Number the waves 1 to n. The user merges between waves,
    so each level of depth waits for a merge.
@@ -234,16 +243,15 @@ stays loaded for 24 hours, across waves and `clean`, and every launch reuses it.
 
 ## While It Runs
 
-- Right after the launch, and after every relaunch or message to an agent, start
-  `parallel_issues.py status --wait --timeout 2` as a background job: the limit is in
-  hours, so the watcher never runs unseen for longer. On exit code 2 (the
-  timeout) run `status` once, report, and start the watcher again while any group is
-  still working. Every poll prints one line on stderr, the time and every group's
-  state, so a watcher that stays silent is stuck: check `status` and restart it.
+- Keep one `parallel_issues.py status --wait` watcher running in the background
+  from launch through the last worker update. Restart it on exit while work
+  remains, including after a relaunch or message. Every poll prints the time and
+  each group's state on stderr. If it goes silent, check `status` and restart it.
   After a message, first check that the agent took it:
   `orca agent list --worktree path:<worktree> --state working --json` lists it within
-  about 15 seconds. The watcher polls every 30 seconds and exits as soon as a group
-  changes to a state not reported yet: `needs-you` (Orca reports the agent `blocked`
+  about 15 seconds. The watcher polls every 30 seconds. It exits on new published
+  heads even while the agent is `working`, or on an unreported idle state:
+  `needs-you` (Orca reports the agent `blocked`
   or `waiting`, or it finished and its last closing line starts with "This needs
   you"), `done` (agent finished, every branch recorded at the current pull request
   head), `stopped` (finished without recording everything), or `gone` (Orca lists no
@@ -274,9 +282,24 @@ stays loaded for 24 hours, across waves and `clean`, and every launch reuses it.
   worktree. Orca types a note into the agent's terminal, and the agent reads the mail
   with the command that note names.
 
-- When the watcher exits with a report, check the reported pull requests (checks,
-  review state), report to the user without waiting to be asked, and start the watcher
-  again while any group is still working.
+- On `published for review`, check the pull request heads and start the agent
+  review alongside CI. Do not wait for `record`, a worker message, or other
+  groups. The watcher checks that all remaining layers are open, not drafts,
+  based on the right branches and at their local commits. It reports each set
+  of heads once. On resuming a session, run `status` and reconcile its heads with
+  reviews already running or posted. Never start a second review of the same heads.
+  If an agent stopped partway through a group, inspect the delivered layers
+  yourself. Publication is not completion.
+
+- Report implementation and publication, review start and findings, CI results,
+  integration and blockers as they happen. Combine simultaneous updates. Relay
+  incidents immediately, including what might have been affected and what remains
+  uncertain, even if resolved. Resume safe work without waiting for a reply.
+  After 30 minutes without a user-facing update, say what finished, what is
+  running and what comes next. On exit 2 (the default half-hour timeout), check
+  `status` and the worker's latest message for that update. A watcher restart
+  does not restart the user's clock: shorten `--timeout` (in hours) to the time
+  left. Keep the same cadence while only CI, review or integration remains.
 
 - Detect that agents finished only with this watcher, never with
   `orca terminal wait`, `orca agent list` or a status loop of your own. Orca reports
@@ -298,25 +321,29 @@ stays loaded for 24 hours, across waves and `clean`, and every launch reuses it.
   for up to 30 minutes, so one `record` call is enough. `status` shows a group whose
   agent stopped without recording.
 
+### Agent Review During CI
+
+Follow `github-workflow`'s delivery and review references, including the
+version-only exception. From this session start one fresh omp `reviewer` per
+published pull request or stack (`"agent": "reviewer"` in each `task` item).
+Give it the pull request numbers and exact heads. Batch only reviews ready at
+the same time. The worker's local review does not replace this review.
+
+Check findings against the issue and repository rules. Tell the user which
+ones you are fixing. Send valid blockers and small in-scope fixes to the worker
+without asking again. Take changes to public behavior or scope to the user
+with alternatives. Resolve disputed criteria against evidence before marking
+them met. On a new push, have the reviewer check the changes since its last
+review while checks run again. Never rewrite pushed commits.
+
+Before reporting readiness, check that the worker has finished, each current
+head is recorded and signed, required checks passed and the final review covers
+those heads. Post the review once unless the version-only exception applied.
+Leave the merge to the user unless authorized.
+
 ## After the Run
 
-1. **Agent review.** Each pull request, or each stack, gets the agent review the
-   `github-workflow` skill describes (if installed): a fresh session that checks the
-   acceptance criteria and verification, scope, correctness on the changed paths, and
-   consistency (docs, agent instructions, a stale brief). Findings are blocking or
-   non-blocking. Run the reviews from this session with omp's `reviewer` agent
-   (`"agent": "reviewer"` in each `task` item), one per pull request or stack,
-   launched in one batch; omp's config chooses its model, not this skill. The local
-   review already looked for defects; the agent review asks whether the delivery
-   matches the issue. Check each finding against the repository's rules before
-   relaying it, and drop one they contradict. Hand back to a group's agent only
-   blocking findings and non-blocking fixes that change no behavior, as new commits
-   on top, as the `git-commit` skill describes for updating layers; or make them in
-   an interactive session. A finding whose fix changes an output format, a flag, an
-   exit code or documented behavior goes to the user as a decision, with the
-   alternatives. Never rewrite pushed commits.
-
-2. **Merge.** Merge as the `github-workflow` skill's `references/pull-requests.md`
+1. **Merge.** Merge as the `github-workflow` skill's `references/pull-requests.md`
    describes: squash merges, single pull requests and whole stacks alike, and the
    `mergeStateStatus` check before each merge. Run stack merges from the group's
    worktree, where the stack is checked out. Before the first merge, check that the
@@ -332,8 +359,22 @@ stays loaded for 24 hours, across waves and `clean`, and every launch reuses it.
    When you hand a branch back, tell the agent to rerun the repository's checks on
    every layer it changed. When there were conflicts, it also has a fresh reviewer
    check only the resolutions (`git show --remerge-diff <merge>`); an update without
-   conflicts gets no review. Hand a group its update only after the merges already
-   decided for other groups have landed, so one round covers them all.
+   conflicts needs no resolution review.
+
+   **Overlapping updates.** By default, while a predecessor runs CI, have the
+   next worker prepare its update locally on a detached HEAD. Give it the exact
+   predecessor commit and each layer's current head. Have it resolve conflicts,
+   verify each layer and report the tree IDs, including the expected predecessor
+   tree. Read its reply when the watcher reports it idle. Keep previews off
+   delivery branches and out of pushes, pull requests and `record`.
+
+   After the authorized merge, fetch the default branch. Compare its tree, not
+   its commit ID, with the expected tree: a squash changes the commit ID. If
+   the trees differ or an input head changed, discard the affected previews and
+   prepare again. Otherwise merge the actual default branch into the delivery
+   branches as above. Reuse a resolution only if the resulting layer tree matches
+   its preview. Review any differences, rerun checks, then push and record the
+   real heads. Never merge a preview commit into a delivery branch.
 
    **The rejected layer.** The user may reject a layer of a stack, which holds back
    every layer above it. Merge the layers below it first. Then the group's agent
@@ -345,7 +386,7 @@ stays loaded for 24 hours, across waves and `clean`, and every launch reuses it.
    (`git range-diff`). A rejected layer that can be fixed is not this case: fix it with
    new commits on top.
 
-3. **Clean.** Run it from the main checkout, never from a group's worktree, once no
+2. **Clean.** Run it from the main checkout, never from a group's worktree, once no
    agent is working: `clean --dry-run`, then `clean`. Never remove a worktree,
    branch, or workspace by hand: that leaves the Orca workspace and its idle agent
    behind, and neither caffeinate nor the signing agent is stopped. First, `clean`

@@ -89,19 +89,19 @@ messages among its last ``READ_ENTRIES`` transcript entries that starts with
 "Nothing here needs you" or "This needs you" (indentation, bullets and markdown
 emphasis ignored); the agent writes it first in its final message, and the last one
 decides. Prompts quote both sentences mid-line, and an earlier turn's closing line is
-outdated once a later one exists, so neither counts. ``status --wait`` polls until a
-group that is not working has a state its last report did not cover, prints the
-report, marks it acknowledged and exits 0. A group seen working loses its
-acknowledgement, so its next idle state is always reported. A group is reported
+outdated once a later one exists, so neither counts. ``status --wait`` reports a
+newly published pull request or complete stack even while its agent works, so review
+can start alongside CI. It reports each set of heads once, independently of the
+agent's next idle state. Both kinds of news exit 0. A group is reported
 ``done`` only after it has stayed done for ``DONE_SETTLE`` seconds: omp's final
 reviewer posts its concern 20 to 100 s after an agent finishes and that starts one
 more turn, which must not find the group merged and cleaned. Until then a report
 lists it as ``settling``, and the next one reports it. A group that resumes working
-meanwhile is not reported at all; the other states are reported at once. ``--wait``
+meanwhile is not reported as done; the other idle states are reported at once. ``--wait``
 prints one line on stderr per healthy poll (the time and every group's state), so
 that a watcher with nothing to report is visibly alive. It exits 2 after
-``--timeout`` hours (``WAIT_TIMEOUT_HOURS`` by default; a supervising session sets
-its own), and 3 when two polls, the second ``IDLE_RECHECK`` seconds after the first,
+``--timeout`` hours (a half hour by default, for a progress update), and 3 when
+two polls, the second ``IDLE_RECHECK`` seconds after the first,
 find nothing working, nothing settling and nothing new (the pause covers a watcher
 started just after messaging an agent). A poll that fails (``gh`` or Orca erroring,
 or hanging for ``COMMAND_TIMEOUT`` seconds) is reported on stderr and retried, each
@@ -214,7 +214,7 @@ GITHUB_OVER_HTTPS = (
 # seconds. At 30 branches that is 3,600 GitHub API calls an hour, within the 5,000
 # allowed.
 WAIT_INTERVAL = 30.0
-WAIT_TIMEOUT_HOURS = 13.0
+WAIT_TIMEOUT_HOURS = 0.5
 EXIT_TIMEOUT = 2
 EXIT_NOTHING_TO_WAIT = 3
 EXIT_POLL_FAILED = 1
@@ -973,6 +973,7 @@ def launch(
                 entries[agent] = {
                     "issues": group,
                     "branches": branches,
+                    "trunk": repo["defaultBranchRef"]["name"],
                     "path": path,
                     "worktree_id": created["id"],
                     "submitted": {},
@@ -1055,8 +1056,9 @@ def record() -> int:
         head = branch_head(branch)
         prs = gh_json(
             ["pr", "list", "--head", branch, "--state", "open"]
-            + ["--json", "number,headRefOid,url"]
+            + ["--json", "number,headRefOid,url,isCrossRepository"]
         )
+        prs = [p for p in prs if not p["isCrossRepository"]]
         if head is None or not prs:
             print(f"not submitted  {branch}")
             continue
@@ -1090,8 +1092,12 @@ def branch_report(branch: str, entry: dict[str, Any]) -> dict[str, Any]:
     recorded = entry["submitted"].get(branch)
     prs = run_json(
         ["gh", "pr", "list", "--head", branch, "--state", "all"]
-        + ["--json", "number,state,url,headRefOid"]
+        + [
+            "--json",
+            "number,state,url,headRefOid,baseRefName,baseRefOid,isDraft,isCrossRepository",
+        ]
     )
+    prs = [p for p in prs if not p["isCrossRepository"]]
     wanted = recorded["pr"] if recorded else None
     pr = (
         next((p for p in prs if p["number"] == wanted), None)
@@ -1113,10 +1119,40 @@ def branch_report(branch: str, entry: dict[str, Any]) -> dict[str, Any]:
         "pr": pr["number"] if pr else None,
         "pr_state": pr["state"] if pr else None,
         "pr_head": pr["headRefOid"] if pr else None,
+        "base": pr["baseRefName"] if pr else None,
+        "base_oid": pr["baseRefOid"] if pr else None,
+        "draft": pr["isDraft"] if pr else None,
         "url": pr["url"] if pr else None,
         "submitted": submitted,
         "note": note,
     }
+
+
+def published_heads(
+    entry: dict[str, Any], branches: list[dict[str, Any]]
+) -> list[list[Any]]:
+    """Return PRs and commits to review, not permission to merge.
+
+    During a push GitHub can show a mix of old and new layers. Each open layer
+    must match its local branch and target the preceding one. After a partial
+    merge, the first remaining layer must target the default branch again.
+    """
+    base = entry.get("trunk")
+    heads = []
+    for b in branches:
+        if not heads and b["pr_state"] == "MERGED":
+            continue
+        if (
+            b["pr_state"] != "OPEN"
+            or b["draft"]
+            or b["base"] != base
+            or (heads and b["base_oid"] != heads[-1][1])
+            or b["pr_head"] != branch_head(b["branch"])
+        ):
+            return []
+        heads.append([b["pr"], b["pr_head"]])
+        base = b["branch"]
+    return heads
 
 
 def says_needs_you(output: str) -> bool:
@@ -1169,6 +1205,7 @@ def inspect_group(
         "state": state_name,
         "path": entry["path"],
         "branches": branches,
+        "published": published_heads(entry, branches),
         "signature": signature,
     }
 
@@ -1198,6 +1235,9 @@ def render(reports: dict[str, dict[str, Any]], changed: set[str]) -> str:
             f"{agent}: {report['state']}{' (changed)' if agent in changed else ''}"
         )
         lines.append(f"  worktree: {report['path']}")
+        if report["published"]:
+            heads = ", ".join(f"#{n} at {oid}" for n, oid in report["published"])
+            lines.append(f"  published for review: {heads}")
         for b in report["branches"]:
             pr = f"{b['pr_state'].lower()} {b['url']}" if b["pr"] else "no PR"
             recorded = "recorded" if b["recorded"] else "not recorded"
@@ -1211,7 +1251,10 @@ def acknowledge(reports: dict[str, dict[str, Any]]) -> None:
     with state() as entries:
         for agent, report in reports.items():
             if agent in entries:
-                entries[agent]["acknowledged"] = report["signature"]
+                if report["state"] != "working":
+                    entries[agent]["acknowledged"] = report["signature"]
+                if report["published"]:
+                    entries[agent]["reported_heads"] = report["published"]
 
 
 def poll() -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
@@ -1273,7 +1316,7 @@ def log_poll(reports: dict[str, dict[str, Any]]) -> None:
 
 
 def wait_for_change(interval: float, hours: float) -> int:
-    """Poll until a group that is not working has a state nobody was told about.
+    """Poll for new published heads or an unreported idle state.
 
     A done group counts only after ``DONE_SETTLE`` seconds of staying done, so omp's
     final reviewer can start a continuation turn first; one that resumes working in
@@ -1315,8 +1358,13 @@ def wait_for_change(interval: float, hours: float) -> int:
             changed = {
                 agent
                 for agent, report in reported.items()
-                if report["state"] != "working"
-                and report["signature"] != groups[agent].get("acknowledged")
+                if (
+                    report["published"]
+                    and report["published"] != groups[agent].get("reported_heads")
+                ) or (
+                    report["state"] != "working"
+                    and report["signature"] != groups[agent].get("acknowledged")
+                )
             }
             if changed:
                 shown = {
@@ -1764,7 +1812,7 @@ def main() -> None:
     mode.add_argument(
         "--wait",
         action="store_true",
-        help="wait until a group is done (and has stayed so for "
+        help="wait until a group publishes new review heads, is done (and stays so for "
         f"{DONE_SETTLE:g} s), needs you, stopped or gone (exit 0), "
         f"timed out ({EXIT_TIMEOUT}), nothing is left to wait for "
         f"({EXIT_NOTHING_TO_WAIT}) or polls kept failing for "

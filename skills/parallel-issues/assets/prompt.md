@@ -77,8 +77,10 @@ instruction files (AGENTS.md, CLAUDE.md) for its checks and conventions.
    under "This needs you", with the alternatives. Fix every other blocking finding,
    rerun the checks, and review again, three reviews at most. If a blocking finding is
    still open after the third, commit, list it under "Decisions", and list it under
-   "This needs you" in your final message. List each finding you rejected, with the
-   reason, under "Decisions". Findings you fixed go nowhere in the body.
+   "This needs you" in your final message. Reject a correctness finding only with
+   contrary evidence from the contract, code or a focused check. Report disputed
+   criteria under "This needs you", not as met. List each rejection and its evidence
+   under "Decisions". Findings you fixed go nowhere in the body.
 5. Commit. Signing and the author identity are already configured for this session:
    never change `user.*`, `gpg.*` or `commit.gpgsign`, and never pass
    `--no-gpg-sign`. If a commit cannot be signed, stop and report it. Commits must
@@ -92,7 +94,9 @@ for lacking the `workflow` scope, stop there, keep the branch committed, and rep
 
 When every issue is done, or you stopped at one:
 
-1. Push each completed branch, bottom first: `git push -u origin <branch>`.
+1. Push each locally checked and reviewed branch, bottom first:
+   `git push -u origin <branch>`. Stop on a failed commit or push. Never announce a
+   new head until the pull request shows the intended commit.
 2. Open one pull request per branch with `gh pr create --head <branch> --base <base>
    --title "<title>" --body-file <file>`. The base is `$trunk` for the first branch and
    the branch below it for every other one. The title is the only message that reaches
@@ -105,13 +109,22 @@ When every issue is done, or you stopped at one:
    may use an earlier layout; follow the template, not them.
 3. With two or more pull requests, run `gh stack submit --auto` to link them into a
    stack. It keeps the pull requests you opened.
-4. Wait for every pull request's required checks:
+4. The supervisor starts the agent review as soon as all the pull requests are
+   open. Act on its messages while CI runs. Wait for each required check:
    `gh pr checks <n> --required --watch --interval 60`.
+   If a required check has not appeared yet, watch its workflow and confirm the
+   result on that head. An empty check list is not a pass.
    Fix a failure caused by your change with a new commit on its branch, reviewed like
    any other change, merge it into the layers above as the `git-commit` skill describes,
    push, and wait again. Note a failure your change did not cause in the pull request.
-   When the default branch moves and a stack needs updating, merge `$trunk` into the
-   bottom branch and then each layer into the next one up; do not rebase.
+   Coordinate updates with the supervisor. When asked for a preview, work only on
+   a detached HEAD in this worktree. Report the input commits and resulting tree
+   IDs per layer in the first lines of your reply, then return to your branch.
+   End that turn without publishing or recording anything. Never merge a preview
+   commit into a delivery branch. Once the supervisor confirms the predecessor
+   merged, merge the fetched `$trunk` into the bottom branch and then each layer
+   into the next one up; do not rebase. Compare the trees with the preview before
+   reusing a resolution. Recheck each changed layer before pushing.
 5. Run `$record`, allowing it up to 35 minutes: it retries GitHub rate limits and
    outages for up to 30. It must print `recorded` for every branch you pushed. On
    `MISMATCH`, push that branch again and rerun it. On `UNVERIFIED`, GitHub does not

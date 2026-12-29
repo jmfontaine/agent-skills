@@ -87,6 +87,13 @@ note says otherwise.
 
 ## Pick Up an Issue
 
+For committed work, find the issue in the repository that will deliver it. A
+dependency discovered in another repository needs its own issue there, not just
+a link to the consumer's issue. Follow the target repository's conventions and
+exceptions. If the issue is missing, include filing it and its release assignment
+in the scope decision before implementation. Never infer a milestone from the
+consumer's version.
+
 Read the issue, its comments, and linked context such as the brief. Check that nobody
 else holds it: no other assignee and no open pull request
 (`gh issue view <n> --json assignees,closedByPullRequestsReferences`). When the user

@@ -79,21 +79,27 @@ CI nor maintainer review and grants no permission to merge.
 Opening the pull request does not end the task. Take it to the point where the
 maintainer only has to review and merge, without asking along the way:
 
-1. **Checks.** Wait for them: `gh pr checks <n> --watch`. Fix a failure the change
-   caused with a new commit. Note in the pull request a failure it did not cause.
-2. **Agent review.** Unless the [version-only exception](#version-only-pull-requests)
-   applies, run it on the pull request head as the review reference describes,
-   including who reviews. One review covers a stack. Where the agent cannot start the
-   reviewer subagent, stop here and tell the user the pull request is ready for an agent
-   review from a fresh session.
-3. **Fixes.** Fix every valid blocking finding, and the non-blocking ones that are small
-   and inside the issue's scope, with new commits on top. A fix that changes a threshold
-   or a claim about behavior is verified by running it, not by re-reading. Rerun the
-   checks, then have the reviewer check the fixes only. Stop after three review rounds.
-   A finding you reject stays open, with your reason.
-4. **Post.** If reviewed, post one agent review of the final head on the pull request
-   (see the review reference).
-5. **Report.** End with one of:
+1. **Checks and agent review.** Once local checks pass and the pull request or
+   complete stack is open, start `gh pr checks <n> --watch` and the agent review
+   together. If a required check has not appeared yet, watch its workflow and
+   confirm the check on that head before reporting success. Do not wait for CI
+   or unrelated work to start a review. Unless the
+   [version-only exception](#version-only-pull-requests) applies, follow the review
+   reference, giving the reviewer the published head of each layer. One review
+   covers a stack. Without a reviewer subagent, monitor checks and tell the user
+   the review needs a fresh session. Fix failures the change caused. Note unrelated
+   failures in the pull request.
+2. **Fixes.** Say which findings you will fix. Fix every valid blocker and each
+   small, in-scope non-blocking finding without another approval. Use new commits
+   on top. Verify a changed threshold or claim about behavior by running it.
+   Reject a correctness finding only with contrary evidence from the contract,
+   code or a focused check. Leave a disputed acceptance criterion open, not passed.
+   On each push, watch checks and have the reviewer check the changes since the
+   reviewed heads in parallel. Stop after three review rounds.
+3. **Post.** Confirm that the review and required checks cover the current heads.
+   If a head moved, check the new changes first. Post one review of the final head
+   when reviewed. A pending check or review is not a pass.
+4. **Report.** End with one of:
    - **Ready for your review:** the pull request link, the checks' state, the review's
      verdict and what it changed (or why the review was skipped), and proposed follow-up
      issues, which wait for the user's approval before being filed.
@@ -103,9 +109,9 @@ maintainer only has to review and merge, without asking along the way:
      whose resolution changes behavior; a required check that fails for a reason
      outside the issue's scope; or a blocking finding still open after the third round.
 
-An unattended run, such as one the `parallel-issues` skill launches, ends at the open
-pull request instead: its local review covers each commit, and the session that
-launched it runs the agent review.
+In an unattended run, the worker owns local review, checks and fixes. The
+supervising session starts the agent review on publication, handles findings
+with the worker, posts the final review and reports readiness.
 
 ## Changes to the Brief or Other Canonical Artifacts
 
@@ -183,8 +189,12 @@ ready, suggest this; never require it.
 
 1. Skip any pull request with failing checks or an unresolved blocking finding, and
    report it.
-2. Merge one stack or pull request at a time. Update only the one about to merge: every
-   merge moves the base again, so updating the others would be repeated.
+2. Merge one stack or pull request at a time. Publish an update only for the one
+   about to merge. When stacks overlap, prepare the next integration locally
+   during CI. Keep it off delivery branches. After the predecessor merges, compare
+   its expected tree with the fetched default branch and check that the layer
+   heads have not moved. Discard stale previews. Apply resolutions to merges of
+   the real base, verify the resulting trees and rerun checks before pushing.
 3. Stop only for a conflict whose resolution changes behavior, or for a failing check.
    Resolve import-only and formatting conflicts yourself.
 

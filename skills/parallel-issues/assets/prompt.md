@@ -97,7 +97,7 @@ When every issue is done, or you stopped at one:
 1. Push each locally checked and reviewed branch, bottom first:
    `git push -u origin <branch>`. Stop on a failed commit or push. Never announce a
    new head until the pull request shows the intended commit.
-2. Open one pull request per branch with `gh pr create --head <branch> --base <base>
+2. Open one draft per branch with `gh pr create --draft --head <branch> --base <base>
    --title "<title>" --body-file <file>`. The base is `$trunk` for the first branch and
    the branch below it for every other one. The title is the only message that reaches
    the default branch, so write it as Conventional Commits without a scope:
@@ -108,12 +108,14 @@ When every issue is done, or you stopped at one:
    its results, the `Closes #<number>` line, and the agent notes. Older pull requests
    may use an earlier layout; follow the template, not them.
 3. With two or more pull requests, run `gh stack submit --auto` to link them into a
-   stack. It keeps the pull requests you opened.
+   stack. Leave all pull requests in draft, even after checks pass and when
+   pushing fixes. Never pass `--open`. Only the supervisor marks them ready.
 4. The supervisor starts the agent review as soon as all the pull requests are
    open. Act on its messages while CI runs. Wait for each required check:
    `gh pr checks <n> --required --watch --interval 60`.
    If a required check has not appeared yet, watch its workflow and confirm the
-   result on that head. An empty check list is not a pass.
+   result on that head. An empty check list is not a pass. If a required check
+   excludes drafts, report it under "This needs you" rather than waiting for it.
    Fix a failure caused by your change with a new commit on its branch, reviewed like
    any other change, merge it into the layers above as the `git-commit` skill describes,
    push, and wait again. Note a failure your change did not cause in the pull request.

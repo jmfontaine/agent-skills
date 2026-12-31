@@ -108,7 +108,7 @@ Shape the body as below, verdict first. Omit empty sections and the issue refere
 when there is no issue.
 
 ```markdown
-**[Agent review]** Ready for maintainer review: <no findings | no blocking findings>.
+**[Agent review]** <No findings | No blocking findings>.
 **[Agent review]** Needs changes: <count> blocking <finding | findings>.
 
 Reviewed by `<model, from the subagent result>` in a fresh context, separate from the
@@ -140,7 +140,9 @@ agent that wrote this pull request. Checked against #<issue>.
 </details>
 ```
 
-The first line is one of the two verdicts. A failed acceptance criterion is a blocking
+The first line states the agent review verdict. Only the session delivering the pull
+request marks it ready for maintainer review, after CI and the other delivery checks.
+A failed acceptance criterion is a blocking
 finding; "What Was Checked" lists the items that passed. Each finding's title is a short
 statement of the problem, such as "Version pull request body lacks Decisions". On a
 re-review, check the previous findings and the commits pushed since the posted review

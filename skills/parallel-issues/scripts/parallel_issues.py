@@ -60,7 +60,7 @@ Every check fails hard: an issue that fails one is not launched.
 commit that PR was opened with, but only when the PR's head on GitHub equals the
 local branch and GitHub shows every commit of the PR as verified; otherwise it exits
 nonzero. The default branch's ruleset does not cover PR branches, so this is the
-check that catches an unverified commit before the agent review. A ``gh`` call that
+check that catches an unverified commit before maintainer review. A ``gh`` call that
 fails transiently (a rate limit, secondary ones included, an HTTP 5xx, a timeout or a
 dropped connection) is retried like a failed ``status --wait`` poll: a one-line
 warning on stderr per failure, each pause twice the last from ``WAIT_INTERVAL`` up to
@@ -90,9 +90,10 @@ messages among its last ``READ_ENTRIES`` transcript entries that starts with
 emphasis ignored); the agent writes it first in its final message, and the last one
 decides. Prompts quote both sentences mid-line, and an earlier turn's closing line is
 outdated once a later one exists, so neither counts. ``status --wait`` reports a
-newly published pull request or complete stack even while its agent works, so review
-can start alongside CI. It reports each set of heads once, independently of the
-agent's next idle state. Both kinds of news exit 0. A group is reported
+newly published pull request or complete stack, including drafts, even while its
+agent works, so agent review can start alongside CI. It reports each set of heads
+once, independently of the agent's next idle state. Both kinds of news exit 0.
+A group is reported
 ``done`` only after it has stayed done for ``DONE_SETTLE`` seconds: omp's final
 reviewer posts its concern 20 to 100 s after an agent finishes and that starts one
 more turn, which must not find the group merged and cleaned. Until then a report
@@ -1131,7 +1132,7 @@ def branch_report(branch: str, entry: dict[str, Any]) -> dict[str, Any]:
 def published_heads(
     entry: dict[str, Any], branches: list[dict[str, Any]]
 ) -> list[list[Any]]:
-    """Return PRs and commits to review, not permission to merge.
+    """Return PRs and commits for agent review, regardless of draft status.
 
     During a push GitHub can show a mix of old and new layers. Each open layer
     must match its local branch and target the preceding one. After a partial
@@ -1144,7 +1145,6 @@ def published_heads(
             continue
         if (
             b["pr_state"] != "OPEN"
-            or b["draft"]
             or b["base"] != base
             or (heads and b["base_oid"] != heads[-1][1])
             or b["pr_head"] != branch_head(b["branch"])
@@ -1239,7 +1239,12 @@ def render(reports: dict[str, dict[str, Any]], changed: set[str]) -> str:
             heads = ", ".join(f"#{n} at {oid}" for n, oid in report["published"])
             lines.append(f"  published for review: {heads}")
         for b in report["branches"]:
-            pr = f"{b['pr_state'].lower()} {b['url']}" if b["pr"] else "no PR"
+            pr = "no PR"
+            if b["pr"]:
+                label = b["pr_state"].lower()
+                if label == "open" and b["draft"]:
+                    label = "draft"
+                pr = f"{label} {b['url']}"
             recorded = "recorded" if b["recorded"] else "not recorded"
             note = f"; {b['note']}" if b["note"] else ""
             lines.append(f"  {b['branch']}: {pr} ({recorded}{note})")

@@ -45,8 +45,9 @@ the repository's template (`.github/pull_request_template.md`) if one exists, ot
 `assets/pull-request-template.md`. Write the body to a file and pass it with
 `--body-file`.
 
-- Open it as a draft (`gh pr create --draft`) while work or verification is incomplete,
-  or when early feedback is wanted. Mark it ready with `gh pr ready <n>`.
+- Open it as a draft (`gh pr create --draft`), even when local checks pass. Start
+  CI and agent review on the draft. If required checks exclude drafts, report the
+  gap as a blocker rather than marking the pull request ready to trigger them.
 - **Title:** only the title survives a squash merge, so write it as the commit on the
   default branch: Conventional Commits without a scope, `<type>: <description>`, or
   `<type>!: <description>` for a breaking change. The type is what the change actually
@@ -69,11 +70,10 @@ the repository's template (`.github/pull_request_template.md`) if one exists, ot
   anything unverified and why. Each command and its full result go under Verification
   Details in the agent notes.
 
-**A stack:** push and open every layer with `gh stack submit --auto` from the top
-branch. It pushes each branch, opens one pull request per branch, and links them into a
-stack. Without `--auto` it opens an editor that needs an interactive terminal, and new
-pull requests are drafts unless you pass `--open`. A lower layer's body uses `Refs #N`;
-the layer that completes the issue uses `Closes #N`.
+**A stack:** run `gh stack submit --auto` from the top branch to push the branches,
+open draft pull requests and link them into a stack. Omit `--open`: it marks even
+existing drafts ready. A lower layer's body uses `Refs #N`; the layer that completes
+the issue uses `Closes #N`.
 
 ## Version-Only Pull Requests
 
@@ -115,20 +115,35 @@ maintainer only has to review and merge, without asking along the way:
    reviewed heads in parallel. Stop after three review rounds.
 3. **Post.** Confirm that the review and required checks cover the current heads.
    If a head moved, check the new changes first. Post one review of the final head
-   when reviewed. A pending check or review is not a pass.
-4. **Report.** End with one of:
+   unless the version-only exception applies.
+4. **Mark ready.** Keep the pull request in draft until all required checks pass,
+   the agent review is posted or exempt, and no work, blocking finding or known
+   merge blocker remains. Check for conflicts even on drafts. For a stack, wait
+   until every open layer qualifies. Run `gh pr ready <n>` on the pull request
+   or each open layer. Confirm `isDraft` is false and `headRefOid` still matches
+   with `gh pr view <n> --json isDraft,headRefOid` on each. If a head moved,
+   return the delivery to draft and check the new changes. If a status change
+   fails, restore any layers already marked ready to draft and report the failure.
+5. **Report.** End with one of:
    - **Ready for your review:** the pull request link, the checks' state, the review's
      verdict and what it changed (or why the review was skipped), and proposed follow-up
      issues, which wait for the user's approval before being filed.
-   - **Blocked:** what needs the user, and why. Only these stop a delivery: a change to
-     scope or acceptance criteria (see below); a stop rule's condition being met; a
+   - **Blocked:** leave the pull request or stack in draft. Say what needs the user
+     and why. Only these stop a delivery: a failed status change; a required check
+     that cannot run on drafts; a change to scope or acceptance criteria (see
+     below); a stop rule's condition being met; a
      setting outside the repository, such as a ruleset managed as code; a conflict
      whose resolution changes behavior; a required check that fails for a reason
      outside the issue's scope; or a blocking finding still open after the third round.
 
+If more work is needed or a blocker appears after handoff, return the pull request
+or every open layer of its stack to draft with `gh pr ready <n> --undo` before
+pushing updates. Repeat the handoff for the current heads. Apply this rule to
+pull requests you deliver, not to someone else's pull request you were asked to review.
+
 In an unattended run, the worker owns local review, checks and fixes. The
 supervising session starts the agent review on publication, handles findings
-with the worker, posts the final review and reports readiness.
+with the worker, posts the final review and owns the draft status after publication.
 
 ## Changes to the Brief or Other Canonical Artifacts
 
@@ -163,7 +178,8 @@ request to merge. Squash merge is the only merge method (the rationale is
 in [Repository Setup](repository-setup.md)). Find out whether the repository allows it:
 `gh repo view --json squashMergeAllowed`. If it does not, stop and ask the user.
 
-Before merging, confirm that checks pass (`gh pr checks <n>`), blocking findings are
+Never merge a draft or mark it ready just to merge it. Before merging, confirm
+that checks pass (`gh pr checks <n>`), blocking findings are
 resolved, and the user has reviewed the PR. Confirm that
 `gh pr view <n> --json closingIssuesReferences` lists exactly the issues this PR
 completes: a stray closing keyword closes an issue that is not done. Never use
@@ -204,8 +220,8 @@ When the user asks to merge several pull requests or stacks (a list, a range, or
 ready ones"), merge them in one pass without asking about each one. When several are
 ready, suggest this; never require it.
 
-1. Skip any pull request with failing checks or an unresolved blocking finding, and
-   report it.
+1. Skip and report drafts, pull requests with failing checks or unresolved blocking
+   findings, and stacks with any such layer.
 2. Merge one stack or pull request at a time. Publish an update only for the one
    about to merge. When stacks overlap, prepare the next integration locally
    during CI. Keep it off delivery branches. After the predecessor merges, compare

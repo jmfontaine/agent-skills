@@ -10,7 +10,10 @@ Issues state what to do and how to verify it. Pull requests deliver it. Reviews 
 that the delivery matches the issue. Each piece links to its source instead of copying
 it, so one edit never leaves a stale duplicate behind.
 
-`Issue → Branch → Pull request → Agent review → Maintainer review → Merge → Cleanup`
+`Issue → Branch → Draft PR → Agent review + CI → Maintainer review → Merge → Cleanup`
+
+Open pull requests as drafts. Mark them ready only when the maintainer has nothing
+left to do but review and decide whether to merge. Treat a stack as one delivery.
 
 A repository can opt out of the automatic agent review for
 [version-only pull requests](references/pull-requests.md#version-only-pull-requests).

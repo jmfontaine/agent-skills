@@ -82,7 +82,8 @@ otherwise.
   integration there is what reports the agent's state. `orca agent installed` lists
   the agent.
 - `gh extension list` shows `github/gh-stack`. Check CI coverage as the `git-commit`
-  skill describes. A `pull_request` filter for the default branch covers every
+  skill describes. Confirm that required checks run on drafts for every layer.
+  A `pull_request` filter for the default branch covers every
   layer once `gh stack submit` links the stack to that trunk. Do not split a stack
   into waves because checks are absent before linking. Flag any actual gap in the
   approval batch and propose a separate CI fix before the affected stacks. If the
@@ -298,9 +299,10 @@ stays loaded for 24 hours, across waves and `clean`, and every launch reuses it.
 
 - On `published for review`, check the pull request heads and start the agent
   review alongside CI. Do not wait for `record`, a worker message, or other
-  groups. The watcher checks that all remaining layers are open, not drafts,
-  based on the right branches and at their local commits. It reports each set
-  of heads once. On resuming a session, run `status` and reconcile its heads with
+  groups. The watcher accepts drafts and checks that all remaining layers are
+  open, based on the right branches and at their local commits. It reports each
+  set of heads once, regardless of draft status. On resuming a session, run
+  `status` and reconcile its heads with
   reviews already running or posted. Never start a second review of the same heads.
   If an agent stopped partway through a group, inspect the delivered layers
   yourself. Publication is not completion.
@@ -350,10 +352,12 @@ with alternatives. Resolve disputed criteria against evidence before marking
 them met. On a new push, have the reviewer check the changes since its last
 review while checks run again. Never rewrite pushed commits.
 
-Before reporting readiness, check that the worker has finished, each current
-head is recorded and signed, required checks passed and the final review covers
-those heads. Post the review once unless the version-only exception applied.
-Leave the merge to the user unless authorized.
+Only the supervising session marks pull requests ready. Wait for the worker to
+finish and confirm that each current head is recorded and signed. Then follow
+"Deliver for Maintainer Review" in `github-workflow` for the whole group, including
+posting the review and checking draft status. If a blocker appears or you send
+the group back for updates, return every open layer to draft first. Leave the
+merge to the user unless authorized.
 
 ## After the Run
 

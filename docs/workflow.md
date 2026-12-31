@@ -28,13 +28,17 @@ flowchart TD
     M["Manifesto and Product Map<br/>(Now / Next / Later)"] --> MS["Milestone<br/>(a release)"]
     MS --> I["Issues<br/>(committed work)"]
     I --> W["Waves of agents<br/>(one group per agent)"]
-    W --> PR["One pull request per issue"]
-    PR --> AR["Agent review"]
-    AR --> MR["Maintainer review"]
+    W --> PR["One draft pull request per issue"]
+    PR --> AR["Agent review and CI"]
+    AR -->|Mark ready| MR["Maintainer review"]
     MR --> SM["Squash merge"]
     SM --> RR["Release review"]
     RR --> M
 ```
+
+Use `is:pr is:open draft:false` to find pull requests awaiting maintainer review.
+Agents keep their pull requests in draft while work or checks are pending or blocked.
+They mark a stack ready together and return it to draft if it needs more work.
 
 - A **milestone** is the planning unit: one release, with its issues as the committed
   work.

@@ -81,12 +81,13 @@ otherwise.
   the launcher types a POSIX shell line into each group's terminal, and Orca's shell
   integration there is what reports the agent's state. `orca agent installed` lists
   the agent.
-- `gh extension list` shows `github/gh-stack`. Before planning a stack, check that
-  required checks run on pull requests targeting the branches below each layer.
-  A workflow filtered to the default branch misses upper layers. Flag any gap in
-  the approval batch and propose a separate CI fix before the affected stacks.
-  If the fix must wait, show which merges that adds to the plan. Never count a
-  missing check as a pass.
+- `gh extension list` shows `github/gh-stack`. Check CI coverage as the `git-commit`
+  skill describes. A `pull_request` filter for the default branch covers every
+  layer once `gh stack submit` links the stack to that trunk. Do not split a stack
+  into waves because checks are absent before linking. Flag any actual gap in the
+  approval batch and propose a separate CI fix before the affected stacks. If the
+  fix must wait, show which merges that adds to the plan. Never count a missing
+  check as a pass.
 - `gh auth status` lists the `workflow` scope: agents push changes under
   `.github/workflows/` like any other, and GitHub rejects such a push without it
   (`gh auth refresh -h github.com -s workflow` adds it). The launcher does not check

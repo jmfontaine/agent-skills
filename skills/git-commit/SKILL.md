@@ -114,8 +114,11 @@ Stacks follow dependencies. The `parallel-issues` skill, if installed, also stac
 issues that edit the same files, and owns that exception.
 
 Plan the stack before implementation, even in an interactive session without
-issues. Check availability and whether CI runs against each proposed base branch.
-Flag gaps and propose a fix before falling back to separate merges. Show the
+issues. Check availability and whether CI covers each layer. GitHub Actions
+[matches branch filters against the stack's trunk](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/optimizing-ci-for-stacked-pull-requests):
+a `pull_request` filter for `main` covers every layer of a GitHub stack based
+on `main`. Check job conditions separately. Flag gaps and propose a fix before
+falling back to separate merges. Show the
 layers bottom first, what each delivers and why it needs the one below. When
 seeking approval, propose the whole stack at once, with the delivery option in
 `github-workflow` if installed. Once authorized to deliver, build each layer

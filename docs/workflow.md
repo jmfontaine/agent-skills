@@ -38,7 +38,8 @@ flowchart TD
 
 - A **milestone** is the planning unit: one release, with its issues as the committed
   work.
-- A **wave** is the groups launched together. The maintainer merges between waves.
+- A **wave** is the groups launched together. A group waits only for its own
+  prerequisites, not for every earlier group to merge.
 - A **brief** is optional. Write one only when work spans several issues or needs
   product decisions settled first.
 
@@ -91,7 +92,7 @@ Use these terms and no others. The last column lists the names the workflow reti
 | Bot review | A hosted review bot's review | Automated code review | |
 | Maintainer review | The maintainer's final review before merging | Maintainer review | User review |
 | Batch | Issues approved in one planning session | Batch | |
-| Wave | Groups launched together; the maintainer merges between waves | Wave (migration planning) | |
+| Wave | Groups launched together when their prerequisites are met | Wave (migration planning) | |
 | Group | Issues one agent delivers in one worktree as one stack | | Group A, G6 |
 
 "Vertical slice" survives only as a descriptive phrase: thin, end-to-end work. It is

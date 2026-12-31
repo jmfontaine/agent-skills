@@ -25,9 +25,8 @@ run concurrently, in those instruction files rather than in the prompt.
 ## Terms
 
 A **batch** is the issues the user approves in one planning session, taken from a
-milestone or from a list the user gives. A **wave** is the groups launched together;
-the user merges between waves. Waves are
-numbered 1 to n. A **group** is the issues one agent delivers in one worktree as one
+milestone or from a list the user gives. A **wave** is the groups launched together.
+Number waves from 1. A **group** is the issues one agent delivers in one worktree as one
 stack, one pull request per issue, bottom first. A **layer** is one branch and pull
 request of a stack. A group is named after its issues, never with a letter: `#185`
 for one issue, `#185/#187/#180` for three.
@@ -82,7 +81,12 @@ otherwise.
   the launcher types a POSIX shell line into each group's terminal, and Orca's shell
   integration there is what reports the agent's state. `orca agent installed` lists
   the agent.
-- `gh extension list` shows `github/gh-stack`.
+- `gh extension list` shows `github/gh-stack`. Before planning a stack, check that
+  required checks run on pull requests targeting the branches below each layer.
+  A workflow filtered to the default branch misses upper layers. Flag any gap in
+  the approval batch and propose a separate CI fix before the affected stacks.
+  If the fix must wait, show which merges that adds to the plan. Never count a
+  missing check as a pass.
 - `gh auth status` lists the `workflow` scope: agents push changes under
   `.github/workflows/` like any other, and GitHub rejects such a push without it
   (`gh auth refresh -h github.com -s workflow` adds it). The launcher does not check
@@ -138,9 +142,9 @@ Planning happens with the user, before anything runs.
    rejected lower layer holds back every layer above it (see The rejected layer).
    Independent issues get their own group. For every symbol, file or document an
    issue says already exists, confirm that it is on the default branch. When it comes
-   from an open pull request or another issue, stack the issue above that one or put
-   it in a later wave; never launch against an unmerged prerequisite, such as a brief
-   amendment still in review.
+   from another issue in the group, put that issue lower in the stack. For a
+   prerequisite outside the group, such as a brief amendment still in review,
+   wait for its merge before launching the group.
 3. Compare the groups with each other: two groups that edit the same files, including
    shared ones such as test fixtures and configuration, command registries, help text,
    or the documentation index, conflict when the first one merges, and every later one
@@ -149,9 +153,11 @@ Planning happens with the user, before anything runs.
    implementation is worthwhile, name those files and the merge order in the
    plan. Recheck them against the merged prerequisites before launch. Prepare
    overlapping updates locally during CI as described under Merge.
-4. Fill each wave with as many independent groups as the machine and the model quota
-   allow: width before depth. Number the waves 1 to n. The user merges between waves,
-   so each level of depth waits for a merge.
+4. Minimize the merges the user must make before work can continue. Prefer a
+   stack to a later wave when an upper layer can build and run its checks on the
+   layer below. For each group that must wait, name the prerequisite merge,
+   decision or resource it needs. Fill each wave with as many ready groups as the
+   machine and model quota allow.
 5. Leave out, and say why:
    - issues the user did not open, or that someone else edited (the launcher refuses
      them anyway, because their text could steer an unattended agent);
@@ -165,12 +171,19 @@ Planning happens with the user, before anything runs.
 6. Size the run knowing that each group is a long agent session with its own model
    usage, and that the test suites run concurrently on one machine.
 7. Present the plan as a table (wave, group named after its issues, issues in order,
-   files touched, why grouped) and launch only after the user approves it.
+   files touched, why grouped, what must happen before launch). Ask for approval
+   to launch all groups as they become ready. Leave merges to the user.
 
 ## Launch
 
-Each argument is a group, issues comma-separated, bottom of the stack first. Launch the
-groups of one wave in one call:
+Launch approved groups as soon as their own prerequisites are met. A pending
+merge holds up only the groups that need it. Do not wait for an unrelated
+review, merge or cleanup. Respect any limits the user set on which waves to
+launch. Check the signing key before a later launch and never prompt while the
+user is away.
+
+Launch the ready groups together. Each argument is a group, issues comma-separated,
+bottom of the stack first:
 
 ```shell
 python3 <skill-dir>/scripts/parallel_issues.py launch --dry-run 14,27 13

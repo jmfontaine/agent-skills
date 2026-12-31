@@ -10,6 +10,22 @@ Deliver one issue per pull request. Split dependent concerns into stacked pull r
 (the `git-commit` skill, if installed). Put an unrelated fix found along the way on its
 own branch and pull request, opening an issue for it when it is committed work.
 
+## Interactive Delivery
+
+When proposing implementation, offer to take the change to **Ready for your
+review** in one request unless the user already set the scope of delivery.
+Name the work and any stack layers together, even without an issue. For example:
+
+> I recommend delivering the parser and its CLI as two stacked pull requests.
+> I'll implement and verify both, sign the commits, push, open the pull requests,
+> run the agent review alongside CI and fix in-scope findings. You review and merge.
+
+Once the user approves delivery, do not ask again at each layer, fix, commit
+or push. Follow the stop conditions
+under "Deliver for Maintainer Review". Approval to implement alone does not
+authorize delivery. Honor a request to stop for a review before publishing.
+Neither approval authorizes a merge.
+
 ## Before Opening
 
 - Run the issue's verification and the repository's QA checks. Note each command or
@@ -22,8 +38,9 @@ commit (see "Deliver for Maintainer Review").
 
 ## Open
 
-Push and open the pull request only when the user asks. Launching an unattended run,
-such as with the `parallel-issues` skill, is that request for the runs it starts. Use
+Push and open the pull request only when the user asks. Approval of interactive
+delivery or an unattended run such as `parallel-issues` counts as that request
+for the work it covers. Use
 the repository's template (`.github/pull_request_template.md`) if one exists, otherwise
 `assets/pull-request-template.md`. Write the body to a file and pass it with
 `--body-file`.

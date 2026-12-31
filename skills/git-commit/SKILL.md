@@ -1,6 +1,6 @@
 ---
 name: git-commit
-description: Git commit guidelines, including which branch a commit goes on, the first commit, and GitHub stacked pull requests. Use before every git commit, including a bare "commit" or "commit and push" request, and when amending, squashing, rewording, staging files, writing commit messages, or splitting dependent changes into stacked branches and pull requests.
+description: Git commit guidelines, including which branch a commit goes on, the first commit, and GitHub stacked pull requests. Use when planning dependent changes, even without an issue, before every git commit, including a bare "commit" or "commit and push" request, and when amending, squashing, rewording, staging files or writing commit messages.
 allowed-tools: Bash(git add:*) Bash(git branch:*) Bash(git commit:*) Bash(git diff:*) Bash(git fetch:*) Bash(git log:*) Bash(git merge:*) Bash(git rebase:*) Bash(git show:*) Bash(git status:*) Bash(git switch:*) Bash(gh extension list:*) Bash(gh stack add:*) Bash(gh stack bottom:*) Bash(gh stack checkout:*) Bash(gh stack down:*) Bash(gh stack init:*) Bash(gh stack rebase:*) Bash(gh stack top:*) Bash(gh stack up:*) Bash(gh stack view:*)
 ---
 
@@ -112,6 +112,14 @@ branch, not a stack. Independent changes go on separate branches off the default
 
 Stacks follow dependencies. The `parallel-issues` skill, if installed, also stacks
 issues that edit the same files, and owns that exception.
+
+Plan the stack before implementation, even in an interactive session without
+issues. Check availability and whether CI runs against each proposed base branch.
+Flag gaps and propose a fix before falling back to separate merges. Show the
+layers bottom first, what each delivers and why it needs the one below. When
+seeking approval, propose the whole stack at once, with the delivery option in
+`github-workflow` if installed. Once authorized to deliver, build each layer
+on the last without waiting for its merge. Recheck the split before committing.
 
 ### Availability
 

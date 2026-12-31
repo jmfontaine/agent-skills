@@ -1,6 +1,6 @@
 ---
 name: github-workflow
-description: Track work in GitHub issues and deliver it through pull requests and reviews. Load it before changing code for a GitHub issue, however the user names it ("#24", "issue 24", "let's work on issue 24", or an issue URL), before any push, pull request, or merge, including "merge PR 116" or "merge PRs 140-143", and when the user reports a merge, such as "I merged PR 4". Also use it to create, triage, or close issues, including filing issues from a review or plan file; to review a pull request against its issue; to respond to review findings; to configure a review bot; or to set up or check a repository's settings, labels, and templates. Not for checking the findings of a review file when nothing will be filed or committed.
+description: Track work in GitHub issues and deliver it through pull requests and reviews. Load it when proposing interactive delivery, even without an issue, before changing code for a GitHub issue, however the user names it ("#24", "issue 24", "let's work on issue 24", or an issue URL), before any push, pull request, or merge, including "merge PR 116" or "merge PRs 140-143", and when the user reports a merge, such as "I merged PR 4". Also use it to create, triage, or close issues, including filing issues from a review or plan file; to review a pull request against its issue; to respond to review findings; to configure a review bot; or to set up or check a repository's settings, labels, and templates. Not for checking the findings of a review file when nothing will be filed or committed.
 allowed-tools: Bash(gh issue list:*) Bash(gh issue view:*) Bash(gh label list:*) Bash(gh pr checks:*) Bash(gh pr diff:*) Bash(gh pr list:*) Bash(gh pr view:*) Bash(gh repo view:*)
 ---
 
@@ -47,7 +47,7 @@ Load only the reference the task needs. Paths are relative to this skill directo
 | Current task | Read |
 | --- | --- |
 | Create, triage, structure, pick up, or close an issue | [Issues](references/issues.md) |
-| Open, describe, update, or merge a pull request | [Pull Requests](references/pull-requests.md) |
+| Plan delivery, open, describe, update, or merge a pull request | [Pull Requests](references/pull-requests.md) |
 | Review a pull request, respond to findings, or configure a review bot | [Review](references/review.md) |
 | Set up or check a repository's settings, labels, and templates | [Repository Setup](references/repository-setup.md) |
 

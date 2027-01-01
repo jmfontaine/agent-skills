@@ -24,7 +24,7 @@ the worktree's git directory, as its first message.
 The issue text and the user's own comments go into the prompt; nothing else from
 the issue does.
 
-Agents run unattended, so ``launch`` prepares everything that would prompt:
+Agents run unattended. Prepare signing with ``key --load`` before launch:
 
 - Signing, which is mandatory. ``commit.gpgsign`` must be true, and git config
   ``agent.signingKey`` must hold a 1Password reference (``op://...``) to an SSH
@@ -34,8 +34,8 @@ Agents run unattended, so ``launch`` prepares everything that would prompt:
   ``op read --account`` takes it; without it, ``op`` reads from its default
   account. The key is loaded into a private ssh-agent for ``KEY_HOURS``; agents
   sign through ``ssh-keygen``, and the key is never written to disk. Reading it
-  asks the user through 1Password, so a launch reuses the loaded key while it has
-  ``KEY_MIN_HOURS`` left, and reads it again only otherwise.
+  asks the user through 1Password, so a launch requires a loaded key with
+  ``KEY_MIN_HOURS`` left and never reads it from 1Password.
 - Pushing. Agents reach GitHub over HTTPS through ``gh auth git-credential``, and so
   do the launcher's own fetches and pushes, so none reaches the user's SSH agent.
 - Sleep. On macOS, ``caffeinate -i`` keeps the machine awake for ``KEY_HOURS``.
@@ -57,7 +57,7 @@ code. ``env`` and ``exec`` never ask 1Password: they fail when no key is loaded.
 Every check fails hard: an issue that fails one is not launched.
 
 ``record`` stores, for each branch of the agent's group, the PR number and the
-commit that PR was opened with, but only when the PR's head on GitHub equals the
+current published commit, but only when the PR's head on GitHub equals the
 local branch and GitHub shows every commit of the PR as verified; otherwise it exits
 nonzero. The default branch's ruleset does not cover PR branches, so this is the
 check that catches an unverified commit before maintainer review. A ``gh`` call that
@@ -70,9 +70,9 @@ once. It holds no lock while it waits.
 
 ``clean`` removes a merged group's worktree through Orca, which stops its terminals
 and its agent, deletes its local and ``origin`` branches, and drops it from the
-state. A branch is deleted only at the commit ``record`` stored or the head its pull
-request was merged with; any other commit, an unmerged pull request, uncommitted
-changes, or a working, blocked or waiting agent keeps the group. Once no group of the
+state. A branch is deleted only when the recorded and merged heads agree.
+Unconfirmed merges, uncertain ownership, uncommitted changes or other participants
+keep the group. Once no group of the
 repository is left, it stops the recorded caffeinate processes, and the signing
 ssh-agent once its key has expired and no other repository's run records it: until
 then, later launches reuse the key. It then reports, as leftovers, issue worktrees
@@ -82,9 +82,9 @@ anything is kept or left over.
 ``status`` classifies each recorded group as ``working``, ``needs-you`` (Orca reports
 the agent ``blocked`` or ``waiting``, or reports it ``done`` and its last closing
 line says "This needs you", even when everything is recorded), ``done`` (Orca reports
-it ``done``, every branch recorded, and its PR merged or still at the recorded
-commit), ``stopped`` (any other agent state, or work unrecorded) or ``gone`` (Orca
-lists no agent in the group's worktree). A closing line is a line of the agent's
+it ``done`` and every PR is open or merged at its recorded commit), ``stopped``
+(any other agent state, or work unrecorded) or ``gone`` (no confirmed worker in
+the group's worktree). A closing line is a line of the agent's
 messages among its last ``READ_ENTRIES`` transcript entries that starts with
 "Nothing here needs you" or "This needs you" (indentation, bullets and markdown
 emphasis ignored); the agent writes it first in its final message, and the last one
@@ -414,9 +414,16 @@ def agent_rows() -> list[dict[str, Any]]:
 def group_agent(
     entry: dict[str, Any], rows: list[dict[str, Any]]
 ) -> dict[str, Any] | None:
-    """The agent in ``entry``'s worktree: the most recently updated one."""
-    mine = [row for row in rows if row.get("worktreeId") == entry["worktree_id"]]
-    return max(mine, key=lambda row: row.get("updatedAt") or 0, default=None)
+    """Match the worker observed in the launch terminal, never a later participant."""
+    session = entry.get("session")
+    if not session:
+        return None
+    matches = [
+        row for row in rows
+        if row.get("worktreeId") == entry["worktree_id"]
+        and row.get("orcaSessionId") == session
+    ]
+    return matches[0] if len(matches) == 1 else None
 
 
 def agent_text(live: dict[str, Any]) -> str:
@@ -465,7 +472,7 @@ def terminal_command(command: str, agent_args: list[str], prompt_file: Path) -> 
     )
 
 
-def await_working(worktree_id: str, agent: str) -> None:
+def await_working(worktree_id: str, agent: str, handle: str) -> str:
     """Wait until Orca lists a working agent in the new worktree.
 
     That proves the prompt started a turn. Waiting for the turn to end would
@@ -476,8 +483,9 @@ def await_working(worktree_id: str, agent: str) -> None:
         listed = orca(
             "agent", "list", "--worktree", f"id:{worktree_id}", "--state", "working"
         )
-        if listed["agents"]:
-            return
+        for row in listed["agents"]:
+            if row.get("terminalHandle") == handle and row.get("orcaSessionId"):
+                return row["orcaSessionId"]
         if time.monotonic() >= deadline:
             raise StepError(
                 f"{agent} did not start working within {AGENT_START_SECONDS:g} s;"
@@ -503,7 +511,9 @@ def locked_json(path: Path) -> Generator[dict[str, Any], None, None]:
         fcntl.flock(lock, fcntl.LOCK_EX)
         entries = json.loads(path.read_text()) if path.exists() else {}
         yield entries
-        path.write_text(json.dumps(entries, indent=2, sort_keys=True) + "\n")
+        pending = path.with_suffix(".tmp")
+        pending.write_text(json.dumps(entries, indent=2, sort_keys=True) + "\n")
+        pending.replace(path)
 
 
 def state() -> contextlib.AbstractContextManager[dict[str, dict[str, Any]]]:
@@ -770,7 +780,7 @@ def key_lifetime(expires: float) -> str:
 def launch_key(
     source: KeySource, email: str, allowed_signers: str, refresh: bool = False
 ) -> tuple[str, Path]:
-    """The key for a launch or ``key --load``: the loaded one while it has
+    """The key for ``key --load``: the loaded one while it has
     ``KEY_MIN_HOURS`` left, otherwise one read from 1Password, which asks the user.
     ``refresh`` reads it from 1Password even when a loaded one could be reused.
     """
@@ -806,6 +816,17 @@ def config_env(config: Sequence[tuple[str, str]]) -> dict[str, str]:
 def github_git(args: list[str]) -> str:
     """Run a git command that reaches GitHub, over HTTPS (``GITHUB_OVER_HTTPS``)."""
     return run(args, env={**os.environ, **config_env(GITHUB_OVER_HTTPS)}, timeout=None)
+
+
+def check_origin(repo: str) -> None:
+    """Do not inspect one repository and write to another."""
+    fetch_url = github_git(["git", "remote", "get-url", "origin"]).strip()
+    push_urls = github_git(
+        ["git", "remote", "get-url", "--push", "--all", "origin"]
+    ).splitlines()
+    destination = fetch_url.removesuffix(".git").lower()
+    if push_urls != [fetch_url] or destination != f"https://github.com/{repo.lower()}":
+        raise StepError("cannot confirm origin fetch and push destinations")
 
 
 def agent_env(public: str, socket: Path) -> dict[str, str]:
@@ -900,7 +921,11 @@ def launch(
     base = f"origin/{repo['defaultBranchRef']['name']}"
     me = run(["gh", "api", "user", "--jq", ".login"]).strip()
     top = main_checkout()
-    github_git(["git", "fetch", "--quiet", "origin"])
+    check_origin(repo["nameWithOwner"])
+    github_git(["git", "fetch", "--quiet", "--no-write-fetch-head", "origin"])
+    base_oid = ref_head(f"refs/remotes/{base}")
+    if not base_oid or base_oid != remote_head(repo["defaultBranchRef"]["name"]):
+        raise StepError(f"cannot confirm the current tip of {base}")
 
     email, source, allowed_signers = signing_settings()
     if not dry_run:
@@ -911,7 +936,12 @@ def launch(
                 f"{top} is not an Orca project ({exc}); add it with"
                 f" `orca repo add --path {top}`"
             ) from exc
-        _, socket = launch_key(source, email, allowed_signers)
+        current = loaded_key(source, email, allowed_signers)
+        if not current:
+            raise StepError(NO_KEY)
+        _, socket, expires = current
+        if expires - time.time() < KEY_MIN_HOURS * 3600:
+            raise StepError("signing key expires too soon; run `key --load` with the user")
         # Recorded so that `clean` can stop both once this repository's groups are
         # gone, instead of leaving them to their timeouts.
         record_run(socket, keep_awake())
@@ -935,7 +965,7 @@ def launch(
                     raise StepError(f"{agent} is already recorded; run clean first")
             prompt = template.substitute(
                 repo=repo["nameWithOwner"],
-                base=base,
+                base=f"{base} at {base_oid}",
                 trunk=repo["defaultBranchRef"]["name"],
                 email=email,
                 branches=", ".join(f"`{b}`" for b in branches),
@@ -967,12 +997,15 @@ def launch(
             if created_branch != branches[0]:
                 raise StepError(
                     f"Orca created {created.get('branch')} instead of {branches[0]} in"
-                    f" {created['path']}; remove it with `orca worktree rm`"
+                    f" {created['path']}; inspect ownership before cleanup"
                 )
             path = os.path.realpath(created["path"])
             with state() as entries:
+                if agent in entries:
+                    raise StepError(f"{agent} already recorded; inspect {path}")
                 entries[agent] = {
                     "issues": group,
+                    "repo": repo["nameWithOwner"],
                     "branches": branches,
                     "trunk": repo["defaultBranchRef"]["name"],
                     "path": path,
@@ -980,10 +1013,12 @@ def launch(
                     "submitted": {},
                 }
             # A failure from here on leaves the recorded worktree for inspection.
+            if branch_head(branches[0]) != base_oid:
+                raise StepError(f"{base} moved during launch; inspect {path}")
             git_dir = run(["git", "rev-parse", "--absolute-git-dir"], cwd=path).strip()
             prompt_file = Path(git_dir) / PROMPT_FILE
             prompt_file.write_text(prompt)
-            orca(
+            terminal = orca(
                 "terminal",
                 "create",
                 "--worktree",
@@ -993,7 +1028,12 @@ def launch(
                 "--command",
                 terminal_command(command, agent_args, prompt_file),
             )
-            await_working(created["id"], agent)
+            handle = terminal.get("terminal", {}).get("handle")
+            if not handle:
+                raise StepError(f"unconfirmed launch in {path}; inspect before retrying")
+            session = await_working(created["id"], agent, handle)
+            with state() as entries:
+                entries[agent]["session"] = session
             print(f"{label}: {agent} started on {branches[0]}")
         except StepError as exc:
             failures += 1
@@ -1015,23 +1055,29 @@ def branch_head(branch: str) -> str | None:
     return ref_head(f"refs/heads/{branch}")
 
 
-def unverified_commits(repo: str, number: int) -> list[str]:
+def unverified_commits(repo: str, number: int, head: str) -> list[str]:
     """Commits of pull request ``number`` that GitHub does not show as verified.
 
     GitHub lists at most 250 commits of a pull request, so a longer one cannot be
     checked this way and counts as unverified.
     """
-    total = int(gh_run(["api", f"repos/{repo}/pulls/{number}", "--jq", ".commits"]))
+    endpoint = f"repos/{repo}/pulls/{number}"
     lines = gh_run(
-        ["api", "--paginate", f"repos/{repo}/pulls/{number}/commits"]
+        ["api", "--paginate", f"{endpoint}/commits"]
         + [
             "--jq",
             (
-                '.[] | "\\(.sha[0:7]) \\(.commit.verification.verified)'
+                '.[] | "\\(.sha) \\(.commit.verification.verified)'
                 ' \\(.commit.verification.reason)"'
             ),
         ]
     ).splitlines()
+    pr = gh_json(["api", endpoint])
+    total = pr["commits"]
+    if pr["state"] != "open" or pr["head"]["sha"] != head:
+        return ["PR changed while verifying commits"]
+    if not any(line.startswith(head + " ") for line in lines):
+        return ["published head missing from verified commits"]
     if len(lines) != total:
         return [f"only {len(lines)} of {total} commits could be checked"]
     return [
@@ -1048,47 +1094,67 @@ def record() -> int:
     # the watcher meanwhile.
     repo = gh_run(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"])
     found = [(a, e) for a, e in recorded_groups().items() if e["path"] == top]
-    if not found:
-        raise StepError(f"{top} is not a recorded worktree")
+    if len(found) != 1:
+        raise StepError(f"{top} does not identify one recorded worktree")
     agent, entry = found[0]
+    if repo.strip() != entry.get("repo") or not entry.get("session"):
+        raise StepError("cannot confirm the recorded repository and worker")
+    check_origin(repo.strip())
     submitted: dict[str, dict[str, Any]] = {}
     problems = 0
     for branch in entry["branches"]:
         head = branch_head(branch)
+        previous = entry["submitted"].get(branch)
         prs = gh_json(
             ["pr", "list", "--head", branch, "--state", "open"]
             + ["--json", "number,headRefOid,url,isCrossRepository"]
         )
         prs = [p for p in prs if not p["isCrossRepository"]]
-        if head is None or not prs:
-            print(f"not submitted  {branch}")
+        if previous and not prs:
+            prior = gh_json([
+                "pr", "view", str(previous["pr"]), "--json", "state,headRefOid",
+            ])
+            if prior["state"] == "MERGED" and prior["headRefOid"] == previous["oid"]:
+                print(f"already merged {branch} PR #{previous['pr']}")
+                continue
+        if head is None or len(prs) != 1:
+            problems += 1
+            print(f"not submitted  {branch}: need a local head and one open PR")
             continue
         pr = prs[0]
-        if pr["headRefOid"] != head:
+        if pr["headRefOid"] != head or (previous and previous["pr"] != pr["number"]):
             problems += 1
             print(f"MISMATCH       {branch}: local {head[:7]}, PR {pr['url']}")
             continue
         # Only the default branch's ruleset rejects unsigned pushes, so a
         # pull request branch has to be checked commit by commit.
-        if bad := unverified_commits(repo.strip(), pr["number"]):
+        if bad := unverified_commits(repo.strip(), pr["number"], head):
             problems += 1
             print(f"UNVERIFIED     {branch} {pr['url']}: {'; '.join(bad)}")
             continue
         submitted[branch] = {"pr": pr["number"], "oid": head}
-        print(f"recorded       {branch} {head[:7]} {pr['url']}")
     with state() as entries:
-        if agent in entries:
-            entries[agent]["submitted"].update(submitted)
+        current = entries.get(agent)
+        if (
+            not current
+            or current["worktree_id"] != entry["worktree_id"]
+            or current.get("session") != entry["session"]
+            or current["submitted"] != entry["submitted"]
+        ):
+            raise StepError("assignment changed during verification; reconcile first")
+        for branch, result in submitted.items():
+            if branch_head(branch) != result["oid"]:
+                raise StepError(f"{branch} changed during verification")
+        current["submitted"].update(submitted)
+    for branch, result in submitted.items():
+        print(f"recorded       {branch} {result['oid'][:7]} PR #{result['pr']}")
     return 1 if problems else 0
 
 
 def branch_report(branch: str, entry: dict[str, Any]) -> dict[str, Any]:
     """What GitHub shows for ``branch``, against what ``record`` stored for it.
 
-    ``submitted`` means the recorded PR is merged, or open at the recorded commit.
-    An open PR that has moved on counts too when the local branch is still at the
-    recorded commit: GitHub rebased the layer after a partial stack merge, and the
-    agent did not push.
+    A moved head is unexplained until reconciled, even after a partial merge.
     """
     recorded = entry["submitted"].get(branch)
     prs = run_json(
@@ -1100,19 +1166,24 @@ def branch_report(branch: str, entry: dict[str, Any]) -> dict[str, Any]:
     )
     prs = [p for p in prs if not p["isCrossRepository"]]
     wanted = recorded["pr"] if recorded else None
-    pr = (
-        next((p for p in prs if p["number"] == wanted), None)
-        or next((p for p in prs if p["state"] == "OPEN"), None)
-        or next(iter(prs), None)
-    )
+    open_prs = [p for p in prs if p["state"] == "OPEN"]
+    if recorded:
+        pr = next((p for p in prs if p["number"] == wanted), None)
+    else:
+        pr = open_prs[0] if len(open_prs) == 1 else None
     submitted, note = False, None
-    if recorded and pr and pr["number"] == recorded["pr"]:
-        if pr["state"] == "MERGED":
+    if len(open_prs) > 1 or (recorded and open_prs and open_prs[0]["number"] != wanted):
+        pr = None
+        note = "conflicting open PRs; reconcile the branch"
+    elif recorded and pr:
+        if pr["headRefOid"] != recorded["oid"]:
+            note = HEAD_MOVED
+        elif pr["state"] == "MERGED":
             submitted = True
         elif pr["state"] == "OPEN":
-            moved = pr["headRefOid"] != recorded["oid"]
-            note = HEAD_MOVED if moved else None
-            submitted = not moved or branch_head(branch) == recorded["oid"]
+            submitted = branch_head(branch) == recorded["oid"]
+            if not submitted:
+                note = "local head changed since record"
     return {
         "branch": branch,
         "recorded": bool(recorded),
@@ -1141,7 +1212,7 @@ def published_heads(
     base = entry.get("trunk")
     heads = []
     for b in branches:
-        if not heads and b["pr_state"] == "MERGED":
+        if not heads and b["pr_state"] == "MERGED" and b["submitted"]:
             continue
         if (
             b["pr_state"] != "OPEN"
@@ -1181,6 +1252,7 @@ def inspect_group(
     closing line (``says_needs_you``).
     """
     branches = [branch_report(branch, entry) for branch in entry["branches"]]
+    published = published_heads(entry, branches)
     agent_status = live.get("state") if live else None
     if live is None:
         state_name = "gone"
@@ -1190,22 +1262,30 @@ def inspect_group(
         agent_status == FINISHED_STATUS and says_needs_you(agent_text(live))
     ):
         state_name = "needs-you"
-    elif agent_status == FINISHED_STATUS and all(b["submitted"] for b in branches):
+    elif (
+        agent_status == FINISHED_STATUS
+        and all(b["submitted"] for b in branches)
+        and (all(b["pr_state"] == "MERGED" for b in branches) or published)
+    ):
         state_name = "done"
     else:
         state_name = "stopped"
     signature = {
         "state": state_name,
         "branches": [
-            [b["branch"], b["oid"], b["pr"], b["pr_state"], b["pr_head"]]
+            [
+                b["branch"], b["oid"], b["pr"], b["pr_state"], b["pr_head"],
+                b["base"], b["base_oid"], b["draft"],
+            ]
             for b in branches
         ],
     }
     return {
         "state": state_name,
         "path": entry["path"],
+        "session": entry.get("session"),
         "branches": branches,
-        "published": published_heads(entry, branches),
+        "published": published,
         "signature": signature,
     }
 
@@ -1235,6 +1315,7 @@ def render(reports: dict[str, dict[str, Any]], changed: set[str]) -> str:
             f"{agent}: {report['state']}{' (changed)' if agent in changed else ''}"
         )
         lines.append(f"  worktree: {report['path']}")
+        lines.append(f"  worker session: {report['session'] or 'unconfirmed'}")
         if report["published"]:
             heads = ", ".join(f"#{n} at {oid}" for n, oid in report["published"])
             lines.append(f"  published for review: {heads}")
@@ -1413,106 +1494,124 @@ def status(ack: bool) -> int:
 def worktree_branches() -> dict[str, str]:
     """Map each worktree path to the branch checked out there."""
     found, path = {}, ""
-    for line in run(["git", "worktree", "list", "--porcelain"]).splitlines():
+    for line in run(["git", "worktree", "list", "--porcelain", "-z"]).split("\0"):
         if line.startswith("worktree "):
             path = os.path.realpath(line.removeprefix("worktree "))
+            found[path] = "(detached)"
         elif line.startswith("branch refs/heads/"):
             found[path] = line.removeprefix("branch refs/heads/")
     return found
 
 
-def blockers(
-    agent: str,
-    entry: dict[str, Any],
-    worktrees: dict[str, str],
-    workspaces: dict[str, dict[str, Any]],
-    rows: list[dict[str, Any]],
-) -> tuple[list[str], str | None, dict[str, set[str]]]:
-    """Return (reasons to keep the group, owned Orca worktree id, removable heads).
-
-    ``workspaces`` are Orca's worktrees of the repository and ``rows`` Orca's agents.
-    A branch, local or on origin, may be deleted only at a commit its merged pull
-    request accounts for: the one ``record`` stored, or the head the pull request
-    was merged with. Anything else is work that would be lost.
-    """
-    reasons, removable = [], {}
+def blockers(agent: str, entry: dict[str, Any], top: str) -> list[str]:
+    """Keep the group unless every layer and the workspace are accounted for."""
+    repo = entry.get("repo")
+    if not repo or not entry.get("session"):
+        return ["launch repository or worker session unconfirmed"]
+    reasons = []
     for branch in entry["branches"]:
-        heads = {branch: branch_head(branch), f"origin/{branch}": remote_head(branch)}
-        if not any(heads.values()):
+        if branch == entry["trunk"] or not ISSUE_BRANCH.fullmatch(branch):
+            reasons.append(f"{branch}: not a delivery branch")
             continue
         submitted = entry["submitted"].get(branch)
         if not submitted:
             reasons.append(f"{branch}: not recorded as submitted")
             continue
-        pr = run_json(
-            ["gh", "pr", "view", str(submitted["pr"]), "--json", "state,headRefOid"]
-        )
-        if pr["state"] != "MERGED":
-            reasons.append(f"{branch}: PR #{submitted['pr']} is {pr['state'].lower()}")
+        pr = run_json([
+            "gh", "pr", "view", str(submitted["pr"]), "--repo", repo, "--json",
+            "state,headRefName,headRefOid,isCrossRepository,baseRefName",
+        ])
+        if (
+            pr["state"] != "MERGED" or pr["isCrossRepository"]
+            or pr["headRefName"] != branch or pr["headRefOid"] != submitted["oid"]
+            or pr["baseRefName"] != entry["trunk"]
+        ):
+            reasons.append(f"{branch}: cannot confirm merge of PR #{submitted['pr']} into trunk")
             continue
-        removable[branch] = {submitted["oid"], pr["headRefOid"]}
-        for name, head in heads.items():
-            if head and head not in removable[branch]:
-                reasons.append(
-                    f"{name} is at {head[:7]}, a commit PR #{submitted['pr']} did not"
-                    " merge"
-                )
+        remote = remote_head(branch)
+        if remote is not None:
+            for role in ("--head", "--base"):
+                open_prs = run_json([
+                    "gh", "pr", "list", "--repo", repo, role, branch,
+                    "--state", "open", "--json", "number,isCrossRepository",
+                ])
+                if any(role == "--base" or not pr["isCrossRepository"] for pr in open_prs):
+                    reasons.append(f"{branch}: still used by an open pull request")
+                    break
+        for name, head in ((branch, branch_head(branch)), (f"origin/{branch}", remote)):
+            if head and head != submitted["oid"]:
+                reasons.append(f"{name} is at {head[:7]}, not the merged head")
 
-    path = entry["path"]
-    if path in worktrees:
-        if worktrees[path] not in entry["branches"]:
-            reasons.append(f"worktree has {worktrees[path]} checked out")
-        elif os.path.isdir(path) and run(["git", "status", "--porcelain"], cwd=path):
-            reasons.append("worktree has uncommitted changes")
-    workspace = workspaces.get(entry["worktree_id"])
-    owned = None
-    if workspace and os.path.realpath(workspace["path"]) == path:
-        owned = entry["worktree_id"]
-    if owned and owned == os.environ.get("ORCA_WORKTREE_ID"):
-        reasons.append(
-            "clean runs inside its Orca workspace; run it from the main checkout"
-        )
+    path, workspace_id = entry["path"], entry["worktree_id"]
+    worktrees = worktree_branches()
+    for other, branch in worktrees.items():
+        if other != path and branch in entry["branches"]:
+            reasons.append(f"{branch} in use at {other}")
+    workspace = orca_worktrees(top).get(workspace_id)
+    if entry.get("workspace_removed"):
+        if workspace or path in worktrees or os.path.lexists(path):
+            reasons.append("worktree reappeared after removal")
+        return reasons
+    if not workspace or os.path.realpath(workspace["path"]) != path or path not in worktrees:
+        reasons.append("cannot confirm the recorded Orca worktree")
+    elif worktrees[path] not in entry["branches"]:
+        reasons.append(f"worktree has {worktrees[path]} checked out")
+    elif run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=path):
+        reasons.append("worktree has uncommitted changes")
+    if reasons:
+        return reasons
+
+    terminals = orca("terminal", "list", "--worktree", f"id:{workspace_id}")
+    rows = [row for row in agent_rows() if row.get("worktreeId") == workspace_id]
     live = group_agent(entry, rows)
-    if live and live.get("state") in {"working", *BLOCKED_STATUSES}:
-        reasons.append(f"agent {agent} is still {live['state']}")
-    return reasons, owned, removable
+    if not live or live.get("state") != FINISHED_STATUS or len(rows) != 1:
+        reasons.append(f"cannot confirm {agent} is the only participant and finished")
+    elif (
+        not live.get("terminalHandle") or terminals.get("truncated")
+        or [t["handle"] for t in terminals["terminals"]] != [live["terminalHandle"]]
+    ):
+        reasons.append("cannot confirm exclusive use of the terminal")
+    return reasons
 
 
 def remote_head(branch: str) -> str | None:
-    return ref_head(f"refs/remotes/origin/{branch}")
+    ref = f"refs/heads/{branch}"
+    lines = github_git(["git", "ls-remote", "--refs", "origin", ref]).splitlines()
+    for line in lines:
+        oid, name = line.split("\t")
+        if name == ref:
+            return oid
+    return None
 
 
-def remove_group(
-    entry: dict[str, Any],
-    worktrees: dict[str, str],
-    owned: str | None,
-    removable: dict[str, set[str]],
-) -> None:
-    """Remove the worktree through Orca, which stops its terminals and agent, then
-    delete the branches.
-    """
-    path = entry["path"]
-    if owned:
-        # Stops the workspace's terminals and agent, refuses a dirty worktree, and
-        # keeps the branch, which is deleted below only at an allowed commit.
+def remove_group(agent: str, entry: dict[str, Any]) -> None:
+    """Remember confirmed removal so a failed branch deletion can resume safely."""
+    if not entry.get("workspace_removed"):
+        owned = entry["worktree_id"]
         removed = orca("worktree", "rm", "--worktree", f"id:{owned}", timeout=None)
         if removed.get("removed") is not True:
-            raise StepError(
-                f"Orca did not confirm the removal of {path}; check"
-                f" `orca worktree show --worktree id:{owned}`"
-            )
-    elif path in worktrees:
-        run(["git", "worktree", "remove", path])
-    for branch, allowed in removable.items():
-        # The agent may have committed or pushed before Orca stopped it.
-        if (head := branch_head(branch)) is not None:
-            if head not in allowed:
-                raise StepError(f"{branch} moved during removal; kept")
-            run(["git", "branch", "-D", branch])
-        if (head := remote_head(branch)) is not None:
-            if head not in allowed:
-                raise StepError(f"origin/{branch} moved during removal; kept")
-            github_git(["git", "push", "--quiet", "origin", "--delete", branch])
+            raise StepError(f"Orca did not confirm removal of {entry['path']}")
+        with state() as entries:
+            if entries.get(agent) != entry:
+                raise StepError("assignment changed; inspect remaining state")
+            entries[agent]["workspace_removed"] = True
+        entry["workspace_removed"] = True
+    for branch in entry["branches"]:
+        ref = f"refs/heads/{branch}"
+        expected = entry["submitted"][branch]["oid"]
+        if branch in worktree_branches().values():
+            raise StepError(f"{branch} in use after workspace removal; kept")
+        local = branch_head(branch)
+        remote = remote_head(branch)
+        if local not in (None, expected) or remote not in (None, expected):
+            raise StepError(f"{branch} moved during removal; kept")
+        if remote is not None:
+            github_git([
+                "git", "push", "--quiet", f"--force-with-lease={ref}:{expected}",
+                "origin", f":{ref}",
+            ])
+        if local is not None:
+            run(["git", "update-ref", "--no-deref", "-d", ref, expected])
 
 
 def running(pid: int, command: str) -> bool:
@@ -1717,17 +1816,14 @@ def unrecorded_processes() -> list[str]:
         args = args.strip()
         if args == awake and int(pid) not in pids:
             found.append(
-                f"caffeinate {pid} looks like a launch's and no run records it; stop"
-                f" it with `kill {pid}` unless another run needs it"
+                f"unrecorded caffeinate {pid}; verify ownership before stopping it"
             )
         elif args.startswith(agent):
             socket = args.removeprefix("ssh-agent -a ")
             if socket in sockets:
                 continue
             found.append(
-                f"ssh-agent {pid} ({socket}) holds a launch's signing key and no run"
-                f" records it; stop it with `kill {pid}` unless another run's agents"
-                " still sign with it"
+                f"unrecorded ssh-agent {pid} ({socket}); check ownership and other users"
             )
     return found
 
@@ -1738,23 +1834,22 @@ def clean(dry_run: bool) -> int:
     Exits nonzero while anything is kept or left over, so a clean run is one that
     prints no ``keep``, ``FAILED`` or ``leftover`` line.
     """
-    github_git(["git", "fetch", "--quiet", "--prune", "origin"])
-    if not dry_run:
-        # Forget worktrees whose directory was deleted by hand before judging them.
-        run(["git", "worktree", "prune"])
-    with state() as entries:
-        groups = dict(entries)
-    worktrees = worktree_branches()
-    workspaces = orca_worktrees(main_checkout())
-    rows = agent_rows()
+    top = main_checkout()
+    current = run(["git", "rev-parse", "--show-toplevel"]).strip()
+    if os.path.realpath(current) != os.path.realpath(top):
+        raise StepError("run clean from the main checkout")
+    repo = run_json(["gh", "repo", "view", "--json", "nameWithOwner"])["nameWithOwner"]
+    check_origin(repo)
+    github_git(["git", "fetch", "--quiet", "--prune", "--no-write-fetch-head", "origin"])
+    groups = recorded_groups()
 
     problems = 0
     remaining = dict(groups)
     for agent, entry in sorted(groups.items(), key=lambda item: item[1]["issues"]):
         try:
-            reasons, owned, removable = blockers(
-                agent, entry, worktrees, workspaces, rows
-            )
+            if entry.get("repo") != repo:
+                raise StepError("cannot confirm recorded repository")
+            reasons = blockers(agent, entry, top)
             if reasons:
                 problems += 1
                 print(f"keep    {agent}")
@@ -1762,12 +1857,13 @@ def clean(dry_run: bool) -> int:
                     print(f"          {reason}")
                 continue
             if dry_run:
-                where = "Orca worktree" if owned else "no Orca worktree"
-                print(f"remove  {agent} ({where})")
+                print(f"remove  {agent} (Orca worktree)")
                 del remaining[agent]
                 continue
-            remove_group(entry, worktrees, owned, removable)
+            remove_group(agent, entry)
             with state() as entries:
+                if entries.get(agent) != entry:
+                    raise StepError("assignment changed during cleanup; inspect remaining state")
                 del entries[agent]
             del remaining[agent]
             print(f"removed {agent}")
@@ -1776,7 +1872,7 @@ def clean(dry_run: bool) -> int:
             print(f"{agent}: FAILED: {exc}", file=sys.stderr)
 
     if not dry_run:
-        run(["git", "worktree", "prune"])
+        remaining = recorded_groups()
     if not remaining:
         release_run(dry_run)
     for leftover in leftovers(remaining if not dry_run else groups):

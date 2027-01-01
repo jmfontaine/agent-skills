@@ -11,7 +11,10 @@ allowed-tools: Bash(git add:*) Bash(git branch:*) Bash(git commit:*) Bash(git di
 Never commit on the repository's default branch. Before the first commit of a change,
 run `git branch --show-current`. If it prints the default branch, create a branch named
 as the `git-branch` skill describes, from the fetched default branch
-(`git fetch origin`, then `git switch -c <branch> origin/<default>`), and commit there.
+(`git fetch --no-write-fetch-head origin`, then `git switch -c <branch> <full-oid>`),
+and commit there. Get the full ID with `git ls-remote origin refs/heads/<default>`.
+Check it against the intended base and confirm the checkout. If they differ, reconcile
+before editing. Use pinned IDs for updates and previews too, not shared fetch results.
 
 Two exceptions:
 
@@ -88,8 +91,9 @@ Follow these rules unless the user instructs otherwise.
 ## Pushed Commits
 
 Never rewrite pushed commits. Fix review findings with new commits on top. Do not force
-push. To check whether a commit has been pushed, run
-`git branch -r --contains <commit>`; empty output means it is unpushed.
+push. `git branch -r --contains <commit>` can show publication but empty output
+does not prove a commit is private. Check the actual remote, pull request and
+publication history. If unsure, add a commit rather than amending.
 
 Amending unpushed commits is allowed, but never required. Use `git commit --amend` for
 the last commit, or `git commit --fixup=<commit>` followed by
@@ -170,9 +174,10 @@ squash drops the merge commits. Sign each merge commit (`git merge -S`).
 
 - **Fix a lower layer:** check out its branch (`gh stack checkout <branch>`), commit the
   fix on top, then check out each layer above it in order and `git merge -S` the branch
-  just below it.
-- **Catch up with the trunk:** `git fetch origin <trunk>`, merge `origin/<trunk>` into
-  the bottom branch, then each layer into the next one up.
+  just below it by its confirmed commit ID.
+- **Catch up with the trunk:** `git fetch --no-write-fetch-head origin <trunk>`,
+  merge the confirmed trunk commit into the bottom branch, then each updated
+  commit into the next layer. Recheck every affected layer against its new base.
 - **Conflicts:** resolve them, stage with `git add`, and run `git commit -S` to finish
   the merge, or `git merge --abort` to undo it. `git show --remerge-diff <merge>` shows
   how a merge commit resolved its conflicts, for a review of the resolutions alone.
@@ -213,6 +218,11 @@ A throwaway test repository sets its identity per command:
 `git -c user.name=<name> -c user.email=<email> …`, or
 `env GIT_AUTHOR_NAME=<name> GIT_AUTHOR_EMAIL=<email> … git …`. Never `export` it in a
 persistent shell: the exported identity leaks into later real commits.
+
+If signing or publication is unavailable, preserve local work. Never fall back to a
+different identity, unsigned commits or an interactive prompt while unattended.
+Before resuming, recheck permission, the destination, local and remote commits and
+the evidence for the changes. Do not repeat an uncertain push to find out if it worked.
 
 After every commit or amend, and again before pushing, check the author and committer
 against the signing identity: `git log -1 --format='%an <%ae> / %cn <%ce>'` for the

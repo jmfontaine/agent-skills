@@ -91,6 +91,26 @@ When the exception applies, wait for the required checks and report what qualifi
 the pull request instead of posting an agent review. The exception changes neither
 CI nor maintainer review and grants no permission to merge.
 
+## Check What CI Tested
+
+For each open layer, identify the current head, target branch and its live tip,
+stack order and candidate to integrate. Compare full IDs with `git ls-remote origin`
+for the relevant branch and `refs/pull/<n>/merge` refs. GitHub's PR fields can lag.
+A stacked candidate may build on the previous **candidate**, not the previous branch
+tip. Check the actual parents and tree before relying on a synthetic merge.
+
+Match each required result to its workflow, applicable jobs and tested revision
+using the event and checkout evidence in the run. A green badge, run head, or
+empty `gh pr checks --required` output does not prove coverage. For integration
+checks, establish that the current combined change ran, not just the PR head.
+Missing, skipped or unrelated jobs do not satisfy required verification.
+
+When the base, a lower layer, checks or environment change, reassess what still
+applies, even with an unchanged head. Repeat affected checks and review affected
+differences. A rerun of an old candidate cannot validate a new one. If needed,
+update the branches bottom first with signed merges as `git-commit` describes.
+If you cannot establish current coverage, keep the delivery in draft.
+
 ## Deliver for Maintainer Review
 
 Opening the pull request does not end the task. Take it to the point where the
@@ -113,23 +133,24 @@ maintainer only has to review and merge, without asking along the way:
    code or a focused check. Leave a disputed acceptance criterion open, not passed.
    On each push, watch checks and have the reviewer check the changes since the
    reviewed heads in parallel. Stop after three review rounds.
-3. **Post.** Confirm that the review and required checks cover the current heads.
-   If a head moved, check the new changes first. Post one review of the final head
+3. **Post.** Confirm the reviewed heads and [what CI tested](#check-what-ci-tested).
+   Reconcile existing reviews first. Post one review of the final head
    unless the version-only exception applies.
 4. **Mark ready.** Keep the pull request in draft until all required checks pass,
    the agent review is posted or exempt, and no work, blocking finding or known
    merge blocker remains. Check for conflicts even on drafts. For a stack, wait
    until every open layer qualifies. Run `gh pr ready <n>` on the pull request
    or each open layer. Confirm `isDraft` is false and `headRefOid` still matches
-   with `gh pr view <n> --json isDraft,headRefOid` on each. If a head moved,
-   return the delivery to draft and check the new changes. If a status change
-   fails, restore any layers already marked ready to draft and report the failure.
+   with `gh pr view <n> --json isDraft,headRefOid` on each. Recheck the bases.
+   If inputs moved or a status change failed, inspect actual state before acting.
+   Restore affected deliveries to draft within your authority and report any gap.
 5. **Report.** End with one of:
    - **Ready for your review:** the pull request link, the checks' state, the review's
      verdict and what it changed (or why the review was skipped), and proposed follow-up
      issues, which wait for the user's approval before being filed.
    - **Blocked:** leave the pull request or stack in draft. Say what needs the user
-     and why. Only these stop a delivery: a failed status change; a required check
+     and why. Blockers include uncertain authority or evidence; a failed status
+     change; a required check
      that cannot run on drafts; a change to scope or acceptance criteria (see
      below); a stop rule's condition being met; a
      setting outside the repository, such as a ruleset managed as code; a conflict
@@ -178,9 +199,10 @@ request to merge. Squash merge is the only merge method (the rationale is
 in [Repository Setup](repository-setup.md)). Find out whether the repository allows it:
 `gh repo view --json squashMergeAllowed`. If it does not, stop and ask the user.
 
-Never merge a draft or mark it ready just to merge it. Before merging, confirm
-that checks pass (`gh pr checks <n>`), blocking findings are
-resolved, and the user has reviewed the PR. Confirm that
+Never merge a draft or mark it ready just to merge it. Immediately before merging,
+match the user-approved scope to the current PRs, order, heads, bases and diff.
+Recheck [what CI tested](#check-what-ci-tested), signatures and resolution of
+blockers. Stop on material changes the user has not reviewed. Confirm that
 `gh pr view <n> --json closingIssuesReferences` lists exactly the issues this PR
 completes: a stray closing keyword closes an issue that is not done. Never use
 `--admin` to bypass branch protection or a ruleset.
@@ -192,27 +214,42 @@ every commit on the pull request branch, so each one must be signed and verified
 `gh pr view <n> --json mergeStateStatus` tells whether a branch needs updating first:
 `DIRTY` is a conflict, and `BEHIND` matters only when a ruleset requires up-to-date
 branches. `UNKNOWN` means GitHub is still computing it, as it does for a few seconds
-after the base branch moves: query again until it changes, and never merge on it.
+after the base branch moves: allow a bounded wait, and never merge on it.
 Update by merging the base into the branch, never by rebasing, so nothing pushed is
 rewritten and no force push is needed; the squash drops the merge commits.
 
 An external pull request with unsigned commits is blocked by the signed-commit ruleset.
-Ask the maintainer to merge it; never bypass the ruleset.
+Report the blocker to the maintainer; never bypass the ruleset.
 
-- **Single pull request:** `gh pr merge <n> --squash`. When it is only `BEHIND`, run
+- **Single pull request:** `gh pr merge <n> --squash --match-head-commit <full-oid>`.
+  When an update is necessary and it is only `BEHIND`, run
   `gh pr update-branch <n>` first: GitHub adds a merge commit it signs. On a conflict,
-  merge the base into the branch locally, signed, push, and wait for the checks.
+  merge the base into the branch locally, signed, and push. After either update,
+  repeat the delivery checks before merging.
 - **Stack:** from a worktree that has the stack checked out, run
-  `gh stack merge --yes --squash` with no number. It merges every pull request of the
-  stack in one all-or-nothing operation, one squashed commit each, through GitHub's
-  asynchronous merge API. Do not pass a pull request number with `--yes`:
+  `gh stack merge --yes --squash` with no number only after `gh stack view`
+  confirms the entire checked-out stack matches the authorization. Submission is
+  asynchronous. Verify each result. Do not pass a pull request number with `--yes`:
   `gh stack merge` reads a bare number as a stack number first, so it can merge a
   different stack without asking. To merge only the lower part of a stack, use its
-  interactive picker or ask the user. After a partial merge, GitHub re-targets the
-  lowest unmerged layer at the base and rebases the layers above it. Do not use
+  interactive picker or ask the user. After a partial merge, follow the recovery
+  procedure below. Do not use
   `gh pr merge` on a stacked pull request. `gh pr update-branch` refuses a stacked pull
   request (HTTP 403), so update a stack that is behind or conflicts locally: merge the
   base into the bottom branch, then each layer into the next one up.
+
+### Recover After an Interrupted or Partial Merge
+
+Read the state and merge result of every PR. Compare the resulting commits on the
+target with the intended changes. Do not repeat a pending or uncertain merge.
+Only clean up confirmed merges. Keep resources needed by the remaining layers.
+
+GitHub can change bases and rewrite remaining heads without running fresh checks or
+restoring draft status, even if the trees are unchanged. Return the remaining
+delivery to draft where authorized. Compare local and remote history before any
+update. Reconfirm stack membership, bases, signatures, review and current CI.
+Check closing issue links by repository and number after retargeting settles;
+stop on missing or extra links. Never assume a moved head came from GitHub.
 
 ### Several at Once
 
@@ -235,37 +272,30 @@ Clean up after every merge (below).
 
 ## Clean Up After a Merge
 
-When the user is the one to merge, do not ask them to report it. If you can run a
-background job (omp's `bash` with `async`, for example), start one that runs
-`gh pr view <n> --json state` every minute until it prints `MERGED` or `CLOSED`, end the
-turn, and run the cleanup and any next steps when it returns. Otherwise, ask the user to
-say when the pull request is merged.
+If waiting for the user to merge, use a bounded watch where available. On return,
+check `gh pr view <n> --json state,mergedAt,headRefName,headRefOid,baseRefName`.
+Only `MERGED` into the intended target qualifies. `CLOSED`, a missing branch or
+an expired watch does not. Confirm the intended issues closed. Report differences.
 
-Cleanup is part of the merge. Run it without asking after each merge, whether you
-merged or the user says they did. For a stack, apply it to every merged layer.
+Cleanup is part of an authorized merge or a reported merge. Touch only this task's
+resources. For `parallel-issues` groups use its `clean` procedure instead.
 
-1. Confirm that the linked issues closed.
-2. If the work happened in its own worktree, remove it: `git worktree remove <dir>`.
-   Otherwise switch to the default branch and run `git pull --ff-only`. Uncommitted
-   changes that are not yours travel with the switch. If they block it, leave them and
-   the branch in place, and report both.
-3. Delete the local branch when its tip is the head the pull request merged with
-   (`gh pr view <n> --json headRefOid`): `git branch -D <branch>`. `git branch -d`
-   refuses, because a squash merge leaves the branch's commits off the default branch.
-   A branch at another commit, such as a follow-up pushed after the merge, stays and is
-   reported.
-4. The repository deletes the remote branch on merge. If it is still there at the
-   merged head, delete it: `git push origin --delete <branch>`.
-5. Run `git fetch --prune` and delete the task's scratch files.
-6. Close the pull requests this task opened that the merge superseded, and delete their
-   branches:
-   `gh pr close <n> --delete-branch --comment "**[Agent]** Superseded by #<m>."`.
-
-Touch only what this task created. Another session's branch, worktree, pull request, or
-uncommitted changes stay as they are; list them in the report. Groups that the
-`parallel-issues` skill launched are removed with its `clean` command, never by hand.
-When agent instruction files defer GitHub writes, do the local steps now and the remote
-ones once allowed, without asking.
+1. Confirm ownership and that no worker, terminal or remaining layer needs the worktree
+   or branches. Preserve dirty, uncertain or shared work. Remove only your clean
+   dedicated worktree with `git worktree remove <dir>`. In a clean shared checkout you
+   own, switch back and update the default branch with `git pull --ff-only`.
+2. Verify the local tip equals the merged PR head and no worktree uses the branch.
+   Delete only that revision: `git update-ref --no-deref -d refs/heads/<branch> <oid>`.
+   A squash merge does not make the original commits ancestors of the target.
+3. GitHub normally deletes the remote branch. If still present, confirm the same
+   repository and merged head with `git ls-remote origin refs/heads/<branch>`.
+   Guard the deletion with the exact expected ID:
+   `git push --force-with-lease=refs/heads/<branch>:<oid> origin :refs/heads/<branch>`.
+   This protects a deletion, not permission to rewrite history. Defer restricted
+   writes and repeat the checks when permitted.
+4. Delete the task's scratch files. Report resources retained and why. Do not infer
+   permission to close other PRs or delete unmerged work. If interrupted, recheck
+   what remains rather than repeating the entire cleanup.
 
 When a milestone's issues are all closed, the next step is the release review (the
 `product-development-system` skill, if installed).

@@ -40,9 +40,9 @@ the work until they return, which defeats the batch.
 - **Planning and launch: needed.** Approving the plan, labels or exclusions to fix,
   and the 1Password prompt that reads the signing key, once per 24 hours (see Signing
   key).
-- **While the agents run: not needed.** Agents never ask; they take the conservative
-  option, note it in the pull request, and list a choice the user might reverse in
-  their final message.
+- **While the agents run:** agents choose conservative, reversible options in scope.
+  Report consequential choices without requesting routine confirmation. Park only
+  the affected work when a decision exceeds authority.
 - **After the run: needed only for decisions.** Merging, approving the rejected-layer
   procedure (the only force push the workflow allows), pushing a change only the user
   may push, and anything a `keep` or `leftover` line from `clean` asks them to resolve.
@@ -178,6 +178,12 @@ Planning happens with the user, before anything runs.
 
 ## Launch
 
+Keep the approval in the supervising session: which repository and issues, who
+owns each group, what may be published, prerequisites, limits and stop conditions.
+Carry the source of that approval into a handoff. Only launch trusted work approved
+for delivery. For external reports use `github-workflow`'s external contribution
+rules first. The launcher does not isolate arbitrary code or support local-only work.
+
 Launch approved groups as soon as their own prerequisites are met. A pending
 merge holds up only the groups that need it. Do not wait for an unrelated
 review, merge or cleanup. Respect any limits the user set on which waves to
@@ -200,8 +206,8 @@ workspace, and starts the agent there in a new Orca terminal (`omp --advisor`, p
 `--agent <command> -- <agent args>`), with the prompt as its first message. It also
 routes the
 agents' pushes over HTTPS through `gh`, and keeps the Mac awake for 24 hours. It
-reuses the agent signing key already loaded in its private ssh-agent, and reads the
-key from 1Password only when none is loaded or it has under 8 hours left.
+requires the dedicated signing key to be loaded with at least 8 hours left. Only
+`key --load` can prompt. If unavailable, park that launch and keep other work moving.
 
 Worktrees contain only tracked files. When the repository's instruction files point
 agents at gitignored reference material (for example `docs/vendor-api/`), set the git
@@ -221,7 +227,9 @@ read instruction files, so it cannot follow another naming scheme a repository s
 there. The branch type does not bind the pull request: the agent titles it with what
 the change actually is.
 
-A group that fails a check is reported and skipped; the others still launch.
+A group that fails a check is reported; independent groups can still launch. A
+failure after workspace or terminal creation may leave a live worker. Check the
+actual workspace, worker and published state before doing anything again.
 
 ## Signing Key
 
@@ -238,9 +246,8 @@ stays loaded for 24 hours, across waves and `clean`, and every launch reuses it.
   hours. With a key that has 8 hours or more left it reuses that key and does not
   prompt. `key --load --refresh` forces a new read; use it only when the user asks.
 
-- Before ending a turn with "You can go AFK", run `key`. When a launch the plan still
-  needs may come after the time it prints, load the key first, while the user is
-  there.
+- Compare planned start times with the reuse deadline. Flag a later wave that may
+  need the user's return. Never refresh early or prompt in their absence.
 
 - `key --unload` removes the key. Run it only when no agent is working.
 
@@ -258,6 +265,18 @@ stays loaded for 24 hours, across waves and `clean`, and every launch reuses it.
 
 ## While It Runs
 
+After interruption, check the original scope and permission, current worker
+session, local work, remote refs, PRs, reviews and checks. Apply `github-workflow`'s
+recovery rules. `done` is a worker report, not acceptance. `gone` does not prove
+a worker stopped. Do not infer ownership from recent activity or a terminal title.
+
+On withdrawal, stop new dispatches, retries and publication. Cancel pending work
+and tell the responsible worker to stop. Verify that it stopped and reconcile any
+effects in flight. Resolving a decision request alone can make work runnable again.
+Do not replace or resume a worker on uncertain authority. Report suspected external
+effects immediately, even before you know their full extent. Preserve the notice
+in this session if another channel fails.
+
 - Keep one `parallel_issues.py status --wait` watcher running in the background
   from launch through the last worker update. Restart it on exit while work
   remains, including after a relaunch or message. Every poll prints the time and
@@ -269,8 +288,8 @@ stays loaded for 24 hours, across waves and `clean`, and every launch reuses it.
   `needs-you` (Orca reports the agent `blocked`
   or `waiting`, or it finished and its last closing line starts with "This needs
   you"), `done` (agent finished, every branch recorded at the current pull request
-  head), `stopped` (finished without recording everything), or `gone` (Orca lists no
-  agent in the group's worktree). A closing line is a line of the agent's own
+  head), `stopped` (incomplete or changed work), or `gone` (no confirmed worker
+  session in that worktree). A closing line is a line of the agent's own
   messages that starts with one of the two closing sentences. The agent puts it first
   in its final message, because Orca returns only the start of a long message. A
   group is reported `done` only once it has stayed done for two minutes: the agent's
@@ -292,10 +311,10 @@ stays loaded for 24 hours, across waves and `clean`, and every launch reuses it.
     --body-file <file> --json
   ```
 
-  The handle is the `handle` of the row that has an `agentIdentity` in
-  `orca terminal list --worktree path:<worktree> --json`; `status` prints each group's
-  worktree. Orca types a note into the agent's terminal, and the agent reads the mail
-  with the command that note names.
+  Match the worktree and worker session printed by `status` to `worktreeId` and
+  `orcaSessionId` in `orca agent list --json`. Confirm its current `terminalHandle`
+  in `orca terminal list --worktree path:<worktree> --json`. Do not send on an
+  ambiguous match. A message can restart a finished worker.
 
 - On `published for review`, check the pull request heads and start the agent
   review alongside CI. Do not wait for `record`, a worker message, or other
@@ -303,7 +322,8 @@ stays loaded for 24 hours, across waves and `clean`, and every launch reuses it.
   open, based on the right branches and at their local commits. It reports each
   set of heads once, regardless of draft status. On resuming a session, run
   `status` and reconcile its heads with
-  reviews already running or posted. Never start a second review of the same heads.
+  reviews already running or posted. Reuse reviews only while their inputs remain
+  applicable. Recheck bases even if no new head notification arrived.
   If an agent stopped partway through a group, inspect the delivered layers
   yourself. Publication is not completion.
 
@@ -331,8 +351,9 @@ stays loaded for 24 hours, across waves and `clean`, and every launch reuses it.
 
 - Each agent ends by running `parallel_issues.py record`. It fails unless GitHub shows
   every commit of each pull request as verified, since the default branch's ruleset
-  does not cover pull request branches. Otherwise it stores the commit each pull
-  request was opened with, which `clean` relies on. A `gh` call that fails
+  does not cover pull request branches. It stores each matching PR number and
+  verified head. A mismatch calls for reconciliation, never an automatic push.
+  A read through `gh` that fails
   transiently (a rate limit, an HTTP 5xx, a timeout) is retried like a failed poll,
   for up to 30 minutes, so one `record` call is enough. `status` shows a group whose
   agent stopped without recording.
@@ -399,7 +420,9 @@ merge to the user unless authorized.
    rebuilds the layers above the rejected one on the default branch, which needs a
    force push of those unmerged branches. This is the only force push the workflow
    allows, and only with the user's approval, so ask it with the other decisions after
-   the run. Tell the agent to rerun the repository's checks on every layer it rebuilt
+   the run. Bind the approval to the exact branches and old remote IDs. Require
+   `--force-with-lease=refs/heads/<branch>:<approved-oid>` per branch. Stop on
+   any discrepancy. Tell the agent to rerun the checks on every layer it rebuilt
    and to have a fresh reviewer compare each rebuilt layer with its old head
    (`git range-diff`). A rejected layer that can be fixed is not this case: fix it with
    new commits on top.
@@ -407,12 +430,13 @@ merge to the user unless authorized.
 2. **Clean.** Run it from the main checkout, never from a group's worktree, once no
    agent is working: `clean --dry-run`, then `clean`. Never remove a worktree,
    branch, or workspace by hand: that leaves the Orca workspace and its idle agent
-   behind, and neither caffeinate nor the signing agent is stopped. First, `clean`
-   fetches with `--prune` and prunes worktrees whose directory is gone. Then, for
-   every group whose pull requests are all merged, it:
+   behind. Verify the completed merge, including the remaining layers after a
+   partial merge, as `github-workflow` describes. Check for other users and
+   processes before removing anything. `clean` checks the live remote, the
+   recorded session and other participants. For each eligible group it:
    1. removes the worktree through Orca, which stops its terminals and its agent;
-   2. deletes the local branches and their `origin` branches, if GitHub has not
-      already deleted them;
+   2. deletes remaining remote and local branches conditional on their exact
+      merged commits (the remote lease guards deletion, not a history rewrite);
    3. drops the group from the launcher's state.
 
    Once no group
@@ -427,7 +451,8 @@ merge to the user unless authorized.
    - a branch, local or on `origin`, is at a commit its merged pull request did not
      merge, such as a follow-up pushed after the merge;
    - the worktree has uncommitted changes or another branch checked out;
-   - its agent is still working, blocked or waiting;
+   - ownership is unconfirmed, another participant is present or the recorded
+     worker has not finished;
    - `clean` runs inside its workspace.
 
    A `leftover` is something a launch created that no recorded group accounts for,
@@ -439,7 +464,10 @@ merge to the user unless authorized.
      run records, which includes launches made before the launcher recorded them.
 
    `clean` exits nonzero while it prints any `keep`, `FAILED`, or `leftover` line.
-   Resolve each line with the user, then run `clean` again until it exits 0.
+   Reconcile each result before retrying. Older records without a confirmed
+   repository and session require manual reconciliation. Keep uncertain resources
+   and report what remains, why and what would allow removal. Never invent an
+   owner, rewrite a record to pass a check or force removal to get a clean exit.
 
 ## What the Safeguards Do Not Cover
 

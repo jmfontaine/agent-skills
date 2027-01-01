@@ -1,144 +1,227 @@
 # Workflow
 
-How the skills in this repository fit together. Read this page to see the whole flow,
-to look up a term, and to set up a machine and a GitHub repository to run it.
+I use this workflow as a solo maintainer working with coding agents. I want to spend
+my time deciding what deserves work and judging what changed. Agents investigate
+options, carry out the work I authorize and bring back the evidence I need to decide.
 
-It describes one opinionated way to work, the one these skills implement, not a general
-best practice. You can adopt part of it: each skill owns its steps and refers to the
-others for theirs, so take those along or replace them with your own rules.
+The aim is to deliver useful changes sooner, with fewer defects, interruptions and
+repeated investigations. A busy agent is no measure of progress. If the next action
+wouldn't improve an outcome or change a decision, stop.
 
-## What It Is For
+This page describes how I want to work. The [implementation](implementation.md)
+explains what the current skills and tools support, what still takes manual work and
+what I plan to change.
 
-A solo maintainer who runs many AI agents, and who occasionally accepts a pull request
-from an external contributor. The maintainer decides what to build and has the final
-say on every merge. Agents do the work in between: they write issues, implement them,
-review each other's pull requests, and run unattended overnight.
+## A Day With the Workflow
 
-Every repository uses the same workflow and the same configuration by default. A
-repository's agent instruction files (AGENTS.md, CLAUDE.md) can override any part of a
-skill: the skills hold the general workflow, and the instruction files hold what a
-repository needs to do differently. Agents follow the instruction files wherever the
-two disagree. A repository records its deviations, with their reasons, in a section of
-its `AGENTS.md` called "Deviations From the Shared Workflow".
+| When | What happens | What I need to see |
+| --- | --- | --- |
+| Overnight | Agents investigate the most useful open questions within agreed limits. | Nothing unless an incident needs attention. |
+| Morning | I compare opportunities across projects and authorize work. | What could be done, what the agent recommends and why, and what approval would set in motion. |
+| During the day | Agents implement, verify and review authorized changes. | Decisions that cannot wait. Other questions can wait for the evening. |
+| Evening | I try the results, decide what to accept and choose what to integrate or release. | What changed, what differs from the plan, what the evidence covers and what still needs me. |
 
-## The Flow
+These are opportunities to make decisions, not deadlines or mandatory meetings. If
+nothing needs a decision, skip the report. A missed morning review leaves proposals
+pending. Agents can still advance work that already has my approval.
+
+## Who Decides
+
+I set priorities, choose product outcomes and decide which risks to accept. A
+coordinating agent keeps one view of the work, assigns an owner to each outcome and
+brings related decisions to me together. One agent can coordinate and implement a
+small change. An independent reviewer must have a fresh perspective on the work.
+
+| Decision | Authority |
+| --- | --- |
+| Investigate a question | An agent may choose questions within a standing research mandate. Anything beyond it needs my agreement. |
+| Commit to an outcome or change its scope | I decide. A recommendation, a priority or an estimate alone grants no permission to start. |
+| Choose an implementation | The assigned agent makes reasonable, reversible decisions within the agreed scope and constraints. |
+| Accept the result | I judge whether it meets the need. A passing check or a reviewer's verdict cannot make that decision. |
+| Integrate or release | I perform the action or authorize it for specific results, destinations and conditions. |
+
+I can make several decisions in one exchange. For example, I can accept two changes
+and authorize their integration together, while reserving the release decision until
+I've tried the combined product. A third change that becomes ready later stays out of
+that approval.
+
+Delegating work never expands its authority. Keep the decision with the assignment so
+a replacement agent can tell what I approved and whether that approval still applies.
+If I withdraw approval, stop the affected actions and tell everyone carrying them out.
+Check what already happened before attempting recovery.
+
+## Where Information Belongs
+
+Keep one authoritative home for each fact. Link to it from other records. Someone
+joining a project should be able to implement and verify a commitment without access
+to private research or earlier conversations.
+
+| Question | Where to look |
+| --- | --- |
+| Which opportunities matter, and why? | Portfolio priorities, research and the product's direction |
+| What have we committed to deliver? | The project's release plan, issues and any shared brief |
+| What may this agent do now? | Standing permissions and the latest decision on this assignment |
+| What did we implement and verify? | The proposed change, its checks and independent assessment |
+| What reached consumers? | Release evidence and the actual state of each destination |
+
+When research informs a commitment, put the relevant decision and constraints in the
+project. Update that record if the decision changes. A private draft cannot override
+it. Keep reusable evidence, discard working notes when the task ends, and generate
+morning and evening views from the records rather than maintaining separate copies.
+
+## Five Activities
 
 ```mermaid
-flowchart TD
-    M["Manifesto and Product Map<br/>(Now / Next / Later)"] --> MS["Milestone<br/>(a release)"]
-    MS --> I["Issues<br/>(committed work)"]
-    I --> W["Waves of agents<br/>(one group per agent)"]
-    W --> PR["One draft pull request per issue"]
-    PR --> AR["Agent review and CI"]
-    AR -->|Mark ready| MR["Maintainer review"]
-    MR --> SM["Squash merge"]
-    SM --> RR["Release review"]
-    RR --> M
+flowchart LR
+    S[Select] --> C[Commit] --> D[Deliver] --> A[Accept and integrate]
+    A --> R[Release]
+    R -->|Observed outcomes| S
+    A -->|Changes required| D
+    D -->|Scope decision| C
 ```
 
-Use `is:pr is:open draft:false` to find pull requests awaiting maintainer review.
-Agents keep their pull requests in draft while work or checks are pending or blocked.
-They mark a stack ready together and return it to draft if it needs more work.
+Work on different outcomes can overlap. A change may be useful as soon as it is
+integrated. Others need a separate release before anyone benefits.
 
-- A **milestone** is the planning unit: one release, with its issues as the committed
-  work.
-- A **wave** is the groups launched together. A group waits only for its own
-  prerequisites, not for every earlier group to merge.
-- A **brief** is optional. Write one only when work spans several issues or needs
-  product decisions settled first.
+### 1. Select
 
-## Who Owns Each Step
+Compare opportunities against the goals of their own portfolio before deciding how
+to divide attention across portfolios. Consider the likely benefit, urgency, effort,
+risk and work each opportunity would unblock. Include the cost of finishing work
+already in progress. An empty queue in one portfolio is no reason to invent work.
 
-Each skill holds its own rules. This page links to them and does not restate them.
+Investigate uncertainty that could change the choice. Check existing evidence first:
+what was examined, when, and what has changed since? Set a question, limits and a
+stop rule before commissioning more research. Stop when the evidence supports a
+decision, further investigation is unlikely to help, or a limit is reached.
 
-| Step | Skill |
-| --- | --- |
-| Manifesto, Product Map, Now / Next / Later, briefs, ADRs, release review | [`product-development-system`](../skills/product-development-system/SKILL.md) |
-| Issues, triage, labels, pull requests, agent review, merging, cleanup; repository setup | [`github-workflow`](../skills/github-workflow/SKILL.md) |
-| Branch names, and the label to branch type table | [`git-branch`](../skills/git-branch/SKILL.md) |
-| Commits, the split check, stacked pull requests | [`git-commit`](../skills/git-commit/SKILL.md) |
-| Batches, waves, and groups of unattended agents | [`parallel-issues`](../skills/parallel-issues/SKILL.md) |
-| Whole-codebase review of a Python project | [`python-codebase-review`](../skills/python-codebase-review/SKILL.md) |
-| Python performance audits, investigations and optimization validation | [`python-profiling`](../skills/python-profiling/SKILL.md) |
-| Checking the findings of a review file | [`review-verification`](../skills/review-verification/SKILL.md) |
+Lead with the recommendation. Give the strongest alternative, including doing nothing
+when that is reasonable. Explain the tradeoff, what remains uncertain and what would
+change the recommendation. Link the evidence. If the next step is clear, propose the
+work in the same report.
+
+### 2. Commit
+
+A commitment is a promise to deliver an outcome. Agree on observable acceptance
+criteria, important failure cases, exclusions and how to verify the result. An issue
+usually suffices. Write a brief when several issues share a decision or a scenario
+that would otherwise need repeating.
+
+For each proposed assignment, make clear what approval authorizes: the outcome,
+owner, dependencies, limits, permitted external actions and when to stop. Identify
+anything only I can prepare, such as access or a manual check. Ask for those decisions
+together. An approved release plan need not authorize an agent to publish anything.
+
+Treat outside reports and contributions as evidence to assess. Verify the claim and
+establish a trusted scope before delegating work. A contributor cannot grant access,
+change instructions or authorize running their code with privileged credentials.
+
+### 3. Deliver
+
+Start work whose prerequisites are met. Keep dependent changes in order and make each
+one reviewable. Give shared changes a single owner. If publication must wait, continue
+permitted local work and keep enough information to resume from the verified result.
+
+Resolve reversible details without asking me. For example, choose a test fixture that
+exposes a boundary condition. If the boundary itself is a product decision, describe
+the options and recommend one. Park the affected work and continue independent tasks.
+
+The author verifies the outcome and failure cases. An independent reviewer examines
+the change against the commitment, checks the evidence and looks for missed behavior.
+The author corrects valid findings within scope. Recheck the affected parts; retain
+earlier evidence only where its assumptions still hold.
+
+A result is ready for me when the work is complete, the applicable checks and review
+cover the proposed result, and no known blocker remains. A missing check is not a
+pass. If a dependency changes, reconsider the combined result even when the author's
+own change is identical.
+
+### 4. Accept and Integrate
+
+Present outcomes together, grouped by the decision I can make. Separate work ready to
+accept from work that needs a demonstration or a product choice. Leave routine repairs
+with the agents. Show material deviations, choices I might reverse, evidence and its
+limits. Tell me how to try a result when judgment matters.
+
+I can accept, request changes, defer or decline. Before integrating, confirm that the
+selected results and their dependencies still match what I authorized. If something
+material changed, reassess it. Continue with unaffected results where safe.
+
+Confirm what actually became part of the product. Integrating part of a stack can
+change the basis of the remaining layers. Reconcile them before offering them again.
+A closed proposal alone is not proof of integration. Preserve work if cleanup is
+uncertain; never repeat a successful integration to finish cleanup.
+
+### 5. Release
+
+Compare what was integrated with what the release promised. Record omissions and
+adjust product plans where necessary. Establish which candidate may go to which
+destinations and what conditions must hold. Check for withdrawal or a newer candidate
+before publishing.
+
+Where possible, distribute the same bytes that passed verification. A rebuild can
+produce a different package from identical source. Verify availability and try the
+result as a consumer would. If one destination fails, preserve successful deliveries,
+identify what each destination contains and resume only the missing work. A release
+announcement alone does not establish that anyone can use the result.
+
+## Interruptions and Recovery
+
+A routine blocker can wait for the next decision window. Report an incident at once
+if an action may have exposed private information, exceeded authority, affected another
+person's work or caused loss. Stop the affected activity, limit further harm within
+existing authority and explain what happened, what remains uncertain and what needs a
+decision. Report it even if recovery succeeds.
+
+After an interruption, establish who still owns the work, whether anyone is still
+acting, what completed and what remains authorized. A cancellation request is not
+proof that execution stopped. Check the destination before repeating an action whose
+result is unknown. If ownership or the outcome is unclear, preserve the evidence and
+hold that action.
+
+## Improving the Workflow
+
+Use retrospectives to compare similar work: time to a verified result, defects that
+escaped review, unplanned interventions, repeated work and resource use. Distinguish a
+useful morning decision from a question an agent could have answered. Look for work
+that went well enough to simplify the procedure.
+
+Trace a problem to its cause before adding a rule. If a tool changes, adapt the
+implementation. Change the workflow when my needs change or a retrospective shows a
+better way to work. Check the effect on later deliveries and remove steps that no
+longer earn their cost.
 
 ## Glossary
 
-Use these terms and no others. The last column lists the names the workflow retired.
+These terms describe the work. The [implementation guide](implementation.md) maps
+them to the records, tools and skills in use.
 
-| Term | Meaning | Common name | Don't use |
-| --- | --- | --- | --- |
-| Manifesto | Written statement of the product's direction: target users, capabilities, principles, non-goals | Product vision statement | |
-| Product Map | Coarse map of intended capabilities by user outcome, with key scenarios and the Now / Next / Later roadmap | Capability map; Now/Next/Later roadmap | Milestone plan, backlog |
-| Capability | One entry of the Product Map | Capability | Epic |
-| Scenario | How a Manifesto target user reaches an outcome across capabilities; key scenarios live in the Product Map, and a brief's scenario refines one | Use case | Journey, user journey |
-| Brief | Optional spec for work spanning several issues or needing product decisions: scenario, scope, exclusions, acceptance criteria, cut order, what needs the user, stop rule | Feature brief (Shape Up: pitch) | Slice brief, slice issue, epic, appetite |
-| Stop rule | The condition at which an agent stops and reports on open-ended work, such as a spike | | |
-| ADR | A consequential choice with alternatives and consequences; superseded, never rewritten | Architecture Decision Record | Decision record |
-| Architecture section | The `AGENTS.md` section holding the project's technical baseline | Architecture overview | Technical foundation |
-| Release review | One PR when a milestone's issues are closed: delivered vs planned, artifacts updated | Sprint review (Scrum) | Slice review |
-| Parking Lot | Uncommitted ideas: Discussions "Ideas" (public) or private Notion | Icebox | Backlog |
-| Milestone | A GitHub milestone, always one release `vX.Y.Z` | Milestone | Milestone plan, board |
-| Untriaged / accepted / committed issue | Has `triage` / triaged without milestone / has a milestone | Triage states | Intake issue |
-| Change-type label | The one label that sets the branch type and PR title type | Type label | |
-| Acceptance criteria | Observable conditions true when done, including failure behavior | Acceptance criteria | Outcome |
-| Verification | How anyone confirms the acceptance criteria | Test plan | |
-| Agent notes | The collapsed `<details>` block that closes an issue or PR body: detail only agents and reviewers need | Collapsed section | |
-| Default branch | The repository's `main` | Default branch | Trunk |
-| Trunk | The branch a stack's bottom PR targets | Trunk (GitHub stacked PRs) | |
-| Stack, layer | Dependent PRs, each on the one below; one branch and PR per layer, bottom to top | Stacked PRs | |
-| Squash merge | The only merge method; PR title becomes the commit, body blank | Squash and merge | Rebase merge, fast-forward merge |
-| Split check | Deciding how to divide changes into branches and PRs | PR splitting | Pre-commit review |
-| Deviation | A documented exception in `AGENTS.md` "Deviations From the Shared Workflow" | | |
-| Scratch file | Working material for a task in progress, never committed or cited | Scratch file | |
-| Local review | Unattended runs: fresh reviewer checks the diff before each commit | Pre-push review | Pre-commit review |
-| Agent review | One per PR or stack by default, in a fresh context, posted on the PR: acceptance criteria, scope, correctness, consistency. See the [version-only exception](../skills/github-workflow/references/pull-requests.md#version-only-pull-requests). | Code review | Spec check |
-| Bot review | A hosted review bot's review | Automated code review | |
-| Maintainer review | The maintainer's final review before merging | Maintainer review | User review |
-| Batch | Issues approved in one planning session | Batch | |
-| Wave | Groups launched together when their prerequisites are met | Wave (migration planning) | |
-| Group | Issues one agent delivers in one worktree as one stack | | Group A, G6 |
-
-"Vertical slice" survives only as a descriptive phrase: thin, end-to-end work. It is
-not a kind of issue or document. "Pilot" is not a workflow term either. "Appetite" is
-retired: scope, a cut order, and a stop rule bound the work, not an effort budget.
-
-A `banned-terms` hook (`.pre-commit-config.yaml`) rejects the retired terms under
-`skills/`. Bare "review" when a specific review is meant, and "trunk" for the default
-branch, are also to be avoided.
-
-## GitHub Setup
-
-[Repository Setup](../skills/github-workflow/references/repository-setup.md) lists what
-every repository needs: merge methods, rulesets, the label baseline, templates, and
-Dependabot. It also holds the reason for squash merges and the rule for documented
-deviations.
-
-Files can come from a project template, for example
-[Copier](https://copier.readthedocs.io): issue forms, the pull request template, and
-Dependabot configuration. Settings, labels, and rulesets can come from infrastructure
-as code, for example [OpenTofu](https://opentofu.org). When a repository's agent
-instruction files say its GitHub settings are managed as code, agents change them
-there through a pull request, never with `gh api` or the web UI.
-
-## Local Setup
-
-Install only what the skills you use need.
-
-| Tool | Needed by | Why |
+| Term | Meaning | Retired wording |
 | --- | --- | --- |
-| [git](https://git-scm.com) with SSH commit signing | `git-commit`, `github-workflow`, `parallel-issues` | Every commit is signed; squash merges on GitHub are the only merge method |
-| [gh](https://cli.github.com) | `github-workflow`, `git-commit`, `parallel-issues` | Issues, pull requests, labels, repository settings |
-| `gh` token with the `workflow` scope | `parallel-issues` | Unattended agents push changes under `.github/workflows/` |
-| [`github/gh-stack`](https://github.com/github/gh-stack) extension | `git-commit`, `parallel-issues` | Stacked pull requests, one per layer |
-| [Orca](https://orca.dev) | `parallel-issues` | One worktree and terminal per group of agents; Orca must be running |
-| [1Password CLI](https://developer.1password.com/docs/cli) (`op`) | `parallel-issues` | Reads the agent's signing key for unattended commits |
-| Python 3.10+ | `parallel-issues`, `retro` | Runs the skills' scripts: the launcher, the session digests |
-| [omp](https://omp.sh) | `parallel-issues`, `python-codebase-review`, `retro` | Agents and reviews run as omp sessions and `task` subagents; `retro` reads omp's session transcripts |
-| [uv](https://docs.astral.sh/uv/) | `uv`, `python-profiling` | Dependency management for `uv`; interpreter discovery and isolated environments for the optional Tachyon launcher |
-| Bash and uv-managed CPython 3.15; on macOS, `codesign` and `plutil` | `python-profiling` | Run the bundled Tachyon launcher |
-| [pyperf](https://pyperf.readthedocs.io/) | `python-profiling` | Optional benchmark runner for before and after comparisons |
-| ruff, a type checker, pytest | `python-codebase-review` | The baseline the review builds on, from the project's own tooling |
+| Portfolio | Projects considered together when allocating attention and resources | |
+| Manifesto | Who a product serves, what it offers, its principles and non-goals | |
+| Product Map | Capabilities, key scenarios and the Now / Next / Later roadmap | Milestone plan, backlog |
+| Capability | An outcome the product enables | Epic |
+| Scenario | How a user reaches an outcome across capabilities | Journey, user journey |
+| Parking Lot | Ideas that have not become commitments | Icebox |
+| Milestone | The scope of one planned release | Milestone plan, milestone planning |
+| Untriaged, accepted, committed issue | A report awaiting assessment, a valid request or work planned for a release | Intake issue |
+| Brief | Shared scope, decisions, exclusions and acceptance criteria for related work | Slice brief, slice issue, appetite |
+| Stop rule | The condition for ending an investigation or assignment and reporting the result | |
+| ADR | An Architecture Decision Record preserves a consequential choice, alternatives and consequences. Supersede it when the choice changes. | Decision record |
+| Architecture section | The project's technical baseline | Technical foundation |
+| Acceptance criteria | Observable conditions for success, including failure behavior | |
+| Verification | How to establish whether those conditions hold | |
+| Assignment | Work delegated to an owner within explicit limits | |
+| Batch | Assignments approved together | |
+| Wave | Groups of work launched together | |
+| Group | Related work assigned to one agent for delivery | Group A, G6 |
+| Stack, layer | A stack is a sequence of dependent changes. Each change is a layer. | |
+| Local review | An assessment before publishing a change | Pre-commit review |
+| Agent review | Independent assessment of a proposed delivery | Spec check |
+| Maintainer review | My evaluation of whether to accept the outcome | User review |
+| Release review | Comparison of delivered and planned outcomes, including any changes to product plans | Slice review |
+| Scratch file | Temporary working material, discarded once its purpose is served | |
 
-Personal policies belong in your own agent instruction files, not in the skills:
-working hours, where scratch files live, private notes, and the like.
+Use **wave** for concurrent execution, not a migration stage. Describe an experiment
+by its question and stop rule rather than introducing a separate “pilot” phase.

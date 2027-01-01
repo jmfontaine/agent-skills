@@ -10,6 +10,11 @@ change, including in ways that break how you use it.
 I share them so you can adopt the skills whose assumptions fit, adapt them to your own
 tools and workflow, or study them as inspiration for your own skills.
 
+- [Workflow](docs/workflow.md): how I choose work, what agents can decide, and how I
+  accept and release changes.
+- [Implementation](docs/implementation.md): which skills and tools I use for each
+  activity, what still takes manual work, and what I plan to change.
+
 ## Compatibility
 
 These skills target, in order of priority, [omp](https://omp.sh), Claude, ChatGPT,
@@ -20,16 +25,15 @@ suits every target: `python-codebase-review` and `parallel-issues` are written f
 
 Some skills need more than basic skill support: tools on the machine, a configured
 environment, or agent features such as subagents.
-[Local Setup](docs/workflow.md#local-setup) lists the tools each skill needs, and a
-skill that needs a particular agent or environment says so in the `compatibility` field
-of its `SKILL.md` frontmatter.
+[Local Setup](docs/implementation.md#local-setup) lists the tools each skill needs, and
+a skill that needs a particular agent or environment says so in the `compatibility`
+field of its `SKILL.md` frontmatter.
 
 ## Available Skills
 
-You can install one skill without the others. The workflow skills refer to each other
-for the steps each one owns, so check what a skill relies on before you adopt it alone.
-[docs/workflow.md](docs/workflow.md) shows how they fit together, defines the terms they
-use, and lists what to set up.
+You can install one skill without the others. Some skills rely on others for part of
+the work. Check [who owns each step](docs/implementation.md#who-owns-each-step) before
+adopting one of those skills alone.
 
 ### Standalone
 
@@ -57,7 +61,8 @@ Each works on its own.
 ### Shared Workflow
 
 How I plan products and deliver changes on GitHub. These skills refer to each other and
-expect the repository setup the workflow describes.
+expect the [GitHub setup](docs/implementation.md#github-setup) in the implementation
+guide.
 
 - [`git-branch`](skills/git-branch/SKILL.md): Git branch naming guidelines:
   `<type>/issue-<N>-<slug>` for issue work and `<type>/<slug>` otherwise, with the
@@ -109,7 +114,8 @@ npx skills update -g
 omp is not an `npx skills` agent target. It loads skills from `~/.agents/skills` and
 `.agents/skills`, so include `-a codex`, which writes there for both project and global
 installs. From a clone of this repository, `just install` copies every skill there
-and fails if an installed copy differs from its source.
+and fails if an installed copy differs from its source. It leaves other directories
+alone, including installed copies of skills retired from this repository.
 
 ### Claude and ChatGPT
 

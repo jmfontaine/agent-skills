@@ -21,12 +21,18 @@ comparison, not a list of switches.
   formatters or linters with `--fix`. Reading files, searching, and querying registries
   and APIs are fine.
 - When a claim needs a probe (does candidate X support feature Y?), run it in a
-  temporary directory outside the repository and delete it afterwards.
+  scratch location the agent instruction files specify, otherwise a temporary
+  directory outside the repository. Verify isolation first and delete it afterwards.
 - The report goes in chat. Write a file only when the user asks for one.
 - Establish today's date first (`date +%F`, or the date the agent's context gives).
   It is the research date in the report, and "the last 12 months" counts back from it.
 
 ## Invocation
+
+For a bounded `research` assignment, use the approved selection, prior evidence and
+source limits. Recheck only material gaps. If a selection is needed and nobody is
+available, return the inventory and proposed selection. Never interpret the time
+budget as permission to research every dependency.
 
 - **No argument:** run the whole workflow, steps 1 to 5.
 - **A dependency name** (`/dependency-alternatives httpx`): skip discovery and

@@ -12,6 +12,10 @@ how much faster a change would make the application.
 
 ## Choose the Scope
 
+For a bounded `research` assignment, reuse applicable measurements. Check whether
+the input, environment or code changed enough to affect the decision. Run only
+measurements that fit the remaining limits and state what you could not establish.
+
 - **Audit:** trace common operations from public entry points through their callers,
   tests and examples. Pick a few frequent or costly paths, including one realistic
   end-to-end case. Cover distinct workloads rather than every function. Report what

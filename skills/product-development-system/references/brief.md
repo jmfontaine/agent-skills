@@ -80,7 +80,7 @@ command and its result in the criterion's Verification. Bound time and memory re
 to the previous release, timed back to back on the same machine (for example, "at most
 1.1x vX's time"), never as absolute numbers.
 
-A contributor should be able to implement from repository context without private Notion
+A contributor should be able to implement from repository context without private
 discussion. Create issues only after the work has this context and belongs to the
 milestone. A brief does not require an issue for every requirement. Each issue links the
 brief and the acceptance criteria it covers (for example “covers AC2 and AC3”) rather

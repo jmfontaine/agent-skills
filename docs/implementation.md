@@ -5,16 +5,15 @@ skills in this repository. Start with the activity you need, then follow the lin
 the procedure. The [README](../README.md#installation) covers installation.
 
 I use [omp](https://omp.sh) to run agents, [Orca](https://orca.dev) to manage their
-workspaces and GitHub to track commitments and proposed changes. The current skills
-support delivery within a repository. I still choose work across projects, initiate
-research and bring the results together. Installing these skills does not schedule
-work or authorize an agent to publish it.
+workspaces and GitHub to track commitments and proposed changes. I initiate research
+and choose work across projects. Installing these skills does not schedule work or
+authorize an agent to publish it.
 
 ## Who Owns Each Step
 
 | Activity | Where to start today |
 | --- | --- |
-| Select | Compare project priorities yourself. Choose a [specialist](#specialist-investigations) for a specific question. |
+| Select | Use [portfolio](../skills/portfolio/SKILL.md) to compare priorities and prepare a decision list. Use [research](../skills/research/SKILL.md) for a bounded investigation or go directly to a [specialist](#specialist-investigations). |
 | Commit to an outcome | Use [product-development-system](../skills/product-development-system/SKILL.md) for product scope and release planning, then [github-workflow](../skills/github-workflow/references/issues.md) for issues, triage and dependencies. |
 | Deliver one change | Start with [github-workflow](../skills/github-workflow/references/pull-requests.md). [git-branch](../skills/git-branch/SKILL.md) owns names and change types. [git-commit](../skills/git-commit/SKILL.md) owns splitting, signing and building stacks. |
 | Deliver a batch | Use [parallel-issues](../skills/parallel-issues/SKILL.md) for an approved set of issues in one repository. It uses the same Git and GitHub skills as interactive work. |
@@ -22,6 +21,29 @@ work or authorize an agent to publish it.
 | Accept and integrate | The maintainer decides. [Merge](../skills/github-workflow/references/pull-requests.md#merge) covers eligibility, squash merges and cleanup. |
 | Release | [Release Review](../skills/product-development-system/references/release-review.md) compares outcomes with the plan. Follow the project's own build, publication and consumer verification procedures. |
 | Improve the workflow | [retro](../skills/retro/SKILL.md) examines sessions, traces friction to its source and proposes changes for approval. |
+
+### From Evening Questions to Morning Decisions
+
+Start manually in a private coordinating session. Supply the priorities and evidence
+or name the sources the agent may read. For example:
+
+1. **Select:** Which uncertainty most affects tomorrow's choice? Use only the two
+   project summaries I supplied. Recommend one question. Don't start the investigation.
+2. **Investigate:** Research that question for up to 20 minutes. Use the supplied
+   reports and at most three public primary sources. No execution, purchases or writes.
+   Stop when the evidence distinguishes the options. Return a recommendation here.
+3. **Decide:** Prepare one morning brief. I can review one change tonight. What should
+   I approve, what should wait and what would an approval authorize?
+
+For a reusable setup, name one private knowledge location in the maintainer's
+instructions. In a private Markdown repository, start with one `portfolio.md` per
+portfolio, for example `personal/portfolio.md` and `business/portfolio.md`.
+Record goals, constraints and links to active projects.
+Add a `research/` directory under a portfolio only when retaining its first report.
+Keep the two contexts separate even when the maintainer reads one combined view.
+Verify the destination and permission before storing anything. Without a configured
+location, use supplied context and return results in the session. Installing a skill
+does not create a repository or migrate private material.
 
 ### Specialist Investigations
 
@@ -42,7 +64,8 @@ request against its issue.
 | Record | Current home |
 | --- | --- |
 | Product direction and rationale | The project's Manifesto, Product Map, optional briefs and ADRs in Git. See [Artifact Locations](../skills/product-development-system/SKILL.md#artifact-locations). |
-| Uncommitted ideas | The Parking Lot: GitHub Discussions in public projects or private Notion under the current product guidance. |
+| Priorities and reusable research | The configured private knowledge location, by portfolio. Daily views are generated, not stored as a separate history. |
+| Uncommitted ideas | The Parking Lot: GitHub Discussions for public ideas or the configured private location otherwise. |
 | Commitments | GitHub milestones, one per release, and their issues. A milestone records scope, not permission to launch agents. |
 | Assignment and authority | The maintainer's instructions and explicit approval in the coordinating session. Preserve the approved scope and limits when handing work to another session. |
 | Work in progress | Orca worktrees and terminals, local branches and the batch launcher's records. A worker's status describes execution, not approval. |
@@ -158,13 +181,12 @@ available to install** from this repository today.
 
 | Planned skill | Responsibility | What to use until then |
 | --- | --- | --- |
-| `portfolio` | Compare priorities across projects and prepare one view of decisions. | Maintainer selection and a coordinating session. |
-| `research` | Scope investigations, reuse evidence and recommend action. | Direct requests to the specialist skills. |
 | `git-workflow` | Combine Git operations and signing guidance. | `git-branch` and `git-commit`. |
 | `delivery` | Coordinate one or more authorized assignments, including local work awaiting publication. | Interactive delivery and `parallel-issues` for eligible batches. |
 
-The plan also calls for private versioned Markdown in place of private Notion, and
-shared release recovery guidance in `github-workflow`. Project-specific distribution
+Moving existing private knowledge to versioned Markdown is a separate decision.
+The plan also calls for shared release recovery guidance in `github-workflow`.
+Project-specific distribution
 steps stay with the project. Scheduled work still needs a way to enforce execution
 limits. A completion notification alone does not establish that a request for input
 will reach the maintainer or that a reply will resume the right assignment.

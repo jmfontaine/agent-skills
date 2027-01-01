@@ -7,6 +7,10 @@ description: Review project files for consistency, completeness, correctness, an
 
 Review project files across four dimensions, then suggest fixes and improvements.
 
+For a `research` assignment, start with the named files and the decision in question.
+Reuse applicable findings. Follow related references only within the approved scope.
+Report missing evidence rather than expanding into a repository-wide review.
+
 ## Dimensions
 
 - **Consistency**: Naming conventions, formatting, patterns, and style are uniform

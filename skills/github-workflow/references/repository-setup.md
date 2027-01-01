@@ -106,8 +106,8 @@ states the scope and what needs the user. Do not use GitHub Projects to plan wor
 ## Ideas Without a Commitment
 
 On public repositories, enable GitHub Discussions with an "Ideas" category: it is the
-Parking Lot for ideas nobody has committed to. Private repositories keep the Parking
-Lot in private Notion instead.
+Parking Lot for public ideas nobody has committed to. Keep private ideas and the
+Parking Lot of private repositories in the maintainer's configured private location.
 
 ## Straight-to-Main Repositories
 

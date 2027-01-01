@@ -8,7 +8,7 @@ purpose; a newer timestamp or a planning item does not silently override product
 | Skill package | Reusable process guidance and templates | Project documents record adapted project choices |
 | Git | Durable product intent (Manifesto, Product Map with Now / Next / Later), briefs, ADRs, the Architecture section, contributor and agent guidance | Change through pull requests and review as diffs after promotion |
 | GitHub milestones and issues | The release plan (one milestone per release), committed work and its execution status, user-reported issues | Planned work, not a collection of vague possibilities; user-reported issues stay untriaged until triaged |
-| Discussions or Notion | Parking Lot (uncommitted ideas), exploration, research, rough drafts, private discussion. Discussions “Ideas” category on a public repository; private Notion otherwise | Never a dependency for contributors or the authority over promoted Git artifacts |
+| Discussions or private knowledge | Parking Lot for uncommitted ideas. Use Discussions “Ideas” for public ideas on public repositories. Keep other ideas, reusable research and private context in the configured private location. | Never a dependency for contributors or the authority over promoted project artifacts |
 
 ## Promote Cleanly
 
@@ -22,8 +22,8 @@ template instructions, and dependencies on private links. Preserve reasoning nee
 contributors in the Git artifact or a linked ADR.
 
 A brief, when there is one, must be canonical in Git before implementation. After
-promotion, future edits must happen in Git and be reviewable as diffs. Notion may retain
-exploration history, but do not maintain two competing editable authorities or require
+promotion, edit the project artifact through reviewable diffs. Retain useful research
+privately, but do not maintain two competing editable authorities or require
 contributors to know that history exists.
 
 When sources conflict, use Git for promoted intent and baseline, GitHub milestones for
@@ -82,6 +82,5 @@ or changing a product decision. Follow the user's existing authorization without
 routine approval gates.
 
 If a system is unavailable, continue useful local work and provide exact proposed
-updates with their intended destination. Do not claim that a local draft changed Notion
-or GitHub, and do not quietly turn a fallback file into a second permanent source of
-truth.
+updates with their intended destination. Do not claim that a local draft changed
+another system or turn it into a second permanent source of truth.

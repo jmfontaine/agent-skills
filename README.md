@@ -58,6 +58,13 @@ Each works on its own.
   verdict and evidence, and add what the review missed.
 - [`uv`](skills/uv/SKILL.md): Python package management with uv.
 
+### Choosing Work
+
+- [`portfolio`](skills/portfolio/SKILL.md): Compare opportunities across projects
+  and prepare one morning or evening view of the decisions that need attention.
+- [`research`](skills/research/SKILL.md): Investigate a decision within explicit
+  limits, reuse evidence, and recommend whether to act.
+
 ### Shared Workflow
 
 How I plan products and deliver changes on GitHub. These skills refer to each other and

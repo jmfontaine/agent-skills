@@ -20,6 +20,11 @@ probes in a `probes/` subdirectory of that scratch directory, which you remove a
 end. If the user passed arguments (a path to limit scope, or a focus such as
 "performance"), apply them to every phase.
 
+For a `research` assignment, check that its limits allow the baseline, scratch
+report and reviewers before starting. Share the bounds across reviewers. If the
+full procedure does not fit, return the gap and propose a narrower investigation
+instead of calling a partial check a codebase review.
+
 ## 1. Baseline
 
 Run the bundled script from the repository root:

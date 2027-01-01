@@ -19,6 +19,11 @@ tooling, architecture, and execution environment.
 
 ## Orient and Route
 
+For a choice across projects use `portfolio` when available. For uncertainty that
+could change the choice use `research`. Selecting an opportunity, committing to a
+product outcome and authorizing engineering are separate decisions. A maintainer can
+make them together. Do not infer the next one from the last.
+
 Read the relevant existing artifacts and agent instruction files (AGENTS.md, CLAUDE.md).
 Identify the current work, what is authoritative, what is already decided, and the next
 unresolved decision. Use established paths and conventions. Missing documents are not an
@@ -68,7 +73,7 @@ Repository paths are relative to the project's repository root.
 | Architecture section | Repository: the Architecture section of AGENTS.md |
 | Release plan | GitHub milestones, one per release |
 | Committed work and user-reported issues (untriaged until triaged) | GitHub issues |
-| Parking Lot | GitHub Discussions, category “Ideas” (public repository), else private Notion |
+| Parking Lot | GitHub Discussions, category “Ideas” for public ideas on a public repository; otherwise the maintainer's configured private location |
 
 If the repository's `docs/` directory is published user documentation, put the
 Manifesto, Product Map, briefs, and ADRs under `docs/product/` instead
@@ -79,10 +84,11 @@ so on).
 
 - **Git** holds canonical durable artifacts. **GitHub milestones and issues** hold the
   release plan and committed work. The **Parking Lot** holds uncommitted ideas;
-  **private Notion** also holds exploration and project-specific context. After
-  promotion, edit the Git artifact; an older private draft cannot override it.
-- Contributors and coding agents must be able to work without access to or awareness of
-  private Notion. Keep project documents self-contained.
+  the configured private location holds reusable research and private context.
+  Follow existing instructions for that location. If none is set, return the idea
+  in the session. Do not create or migrate a private store without authorization.
+- Contributors and coding agents must be able to work without access to private
+  research. Once a decision is promoted, edit the self-contained project artifact.
 - Keep distant work coarse and current work precise. Prefer thin, end-to-end work that
   delivers something useful over isolated horizontal subsystems. Bound work by scope and
   a cut order, and give open-ended work a stop rule; reduce scope first when work no

@@ -11,6 +11,11 @@ an issue, then a pull request, before anyone notices.
 
 ## Scope
 
+For a `research` assignment, verify only a working review the assignment allows
+you to annotate. A retained report is historical evidence. Do not edit it or copy
+it into another project. Return the specific evidence gap if the procedure needs
+broader access or more time than authorized.
+
 - The only file you change is the review file itself. Do not create branches, commits,
   issues, or pull requests: the review file is a scratch input, not a deliverable, so a
   general rule to commit finished work does not cover it. Instruction files that say
